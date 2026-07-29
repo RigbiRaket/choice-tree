@@ -1,0 +1,58 @@
+/* design/components.css — общие компоненты инструментов сайта (этап 4.3).
+   Подключается после tokens.css, до стилей конкретного инструмента.
+   Правила перенесены из style.css дерева решений 1:1; цвета — токены
+   с теми же значениями (визуально ничего не меняется). */
+
+/* Выпадающее меню */
+.dropdown{position:relative;display:inline-block}
+.dropdown-btn{padding:9px 14px;background:var(--ds-accent);color:#fff;border:none;border-radius:var(--ds-radius-md);cursor:pointer;font-weight:600;font-size:13px;transition:background .15s;white-space:nowrap}
+.dropdown-btn:hover,.dropdown:hover .dropdown-btn{background:var(--ds-accent-strong)}
+.dropdown-menu{display:none;position:absolute;top:calc(100% - 2px);left:0;background:#fff;border:1px solid #ddd;border-radius:var(--ds-radius-lg);min-width:180px;z-index:2000;box-shadow:0 4px 16px rgba(0,0,0,.15);overflow:hidden;padding-top:10px;margin-top:0}
+.dropdown:hover .dropdown-menu{display:block}
+.dropdown-menu::before{content:'';position:absolute;top:-8px;left:0;right:0;height:8px;background:transparent}
+.dropdown-menu button{display:block;width:100%;padding:10px 16px;border:none;background:none;cursor:pointer;font-size:13px;text-align:left;color:#333;transition:background .12s;font-weight:500;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+.dropdown-menu button:hover{background:#f0f4f8}
+.dropdown-menu .sep{height:1px;background:var(--ds-gray-200);margin:4px 0}
+body.dark-theme .dropdown-menu{background:var(--ds-gray-800);border-color:var(--ds-gray-700)}
+body.dark-theme .dropdown-menu button{color:var(--ds-gray-100)}
+body.dark-theme .dropdown-menu button:hover{background:var(--ds-gray-700)}
+
+/* Кнопка-иконка без фона (тулбар) */
+.tool-btn-nobg{background:none!important;border:none!important;box-shadow:none!important;padding:8px 10px;font-size:18px;line-height:1;cursor:pointer;border-radius:var(--ds-radius-md);color:inherit;opacity:.85;transition:opacity .15s,background .15s}
+.tool-btn-nobg:hover{opacity:1;background:rgba(255,255,255,.12)!important}
+body.dark-theme .tool-btn-nobg{color:#e3e6f0}
+body.dark-theme .tool-btn-nobg:hover{background:rgba(255,255,255,.08)!important}
+
+/* Кнопки действий панелей */
+.btn-save{background:var(--ds-success);color:#fff}
+.btn-save:hover{background:var(--ds-success-strong)}
+.btn-danger{background:var(--ds-danger);color:#fff}
+.btn-danger:hover{background:var(--ds-danger-strong)}
+
+/* Разделитель внутри панели */
+.separator{height:1px;background:var(--ds-gray-200);margin:20px 0 5px}
+body.dark-theme .separator{background:var(--ds-gray-600)}
+
+/* Строка «метка + инпуты» (палитра и другие настройки) */
+.color-row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.color-row label{flex:1;font-size:13px;font-weight:500;min-width:140px}
+.color-row input[type="color"]{width:36px;height:32px;border:none;border-radius:var(--ds-radius-md);cursor:pointer;padding:2px}
+.color-row input[type="text"]{flex:1;padding:6px 10px;border:1px solid #ccc;border-radius:var(--ds-radius-md);font-size:12px;font-family:var(--ds-font-mono)}
+body.dark-theme .color-row input[type="text"]{background:var(--ds-gray-700);color:var(--ds-gray-100);border-color:var(--ds-gray-600)}
+
+/* Кастомный выбор цвета (core/colorpicker.js) — замена системного диалога */
+.cp-swatch{width:36px;height:32px;border:1px solid rgba(0,0,0,.2);border-radius:var(--ds-radius-md);cursor:pointer;padding:0;flex-shrink:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+body.dark-theme .cp-swatch{border-color:rgba(255,255,255,.25)}
+.cp-panel{position:fixed;z-index:6000;width:220px;background:#fff;border:1px solid #ddd;border-radius:var(--ds-radius-lg);box-shadow:0 12px 40px rgba(0,0,0,.3);padding:12px;display:flex;flex-direction:column;gap:10px}
+body.dark-theme .cp-panel{background:var(--ds-gray-800);border-color:var(--ds-gray-700)}
+.cp-sv{position:relative;width:100%;height:130px;border-radius:8px;cursor:crosshair;touch-action:none}
+.cp-sv-dot{position:absolute;width:12px;height:12px;border:2px solid #fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none}
+.cp-hue{position:relative;width:100%;height:14px;border-radius:7px;cursor:pointer;touch-action:none;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.cp-hue-dot{position:absolute;top:50%;width:14px;height:14px;border:2px solid #fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none}
+.cp-row{display:flex;align-items:center;gap:8px}
+.cp-preview{width:32px;height:28px;border-radius:6px;border:1px solid rgba(0,0,0,.2);flex-shrink:0}
+.cp-hex{flex:1;padding:6px 8px;border:1px solid #ccc;border-radius:var(--ds-radius-md);font-size:12px;font-family:var(--ds-font-mono);min-width:0}
+body.dark-theme .cp-hex{background:var(--ds-gray-700);color:var(--ds-gray-100);border-color:var(--ds-gray-600)}
+.cp-swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.cp-swatch-mini{height:20px;border:1px solid rgba(0,0,0,.15);border-radius:5px;cursor:pointer;padding:0}
+body.dark-theme .cp-swatch-mini{border-color:rgba(255,255,255,.2)}

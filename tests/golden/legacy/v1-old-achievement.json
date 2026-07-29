@@ -1,0 +1,69 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "t": "Корень",
+      "d": "",
+      "c": "Глава 1",
+      "i": false,
+      "sp": false,
+      "rq": []
+    },
+    {
+      "id": 2,
+      "t": "Финал",
+      "d": "Конец",
+      "c": "Глава 1",
+      "i": true,
+      "a": "Достижение-легаси",
+      "ai": "img.png",
+      "sp": false,
+      "rq": [
+        {
+          "category": "Основные",
+          "stat": "Сила",
+          "operator": ">=",
+          "value": 1,
+          "joinOp": "and",
+          "type": "both",
+          "text": ""
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "f": 1,
+      "t": 2,
+      "l1": "Вперёд",
+      "l2": "",
+      "cl": false,
+      "cs": [
+        {
+          "category": "Основные",
+          "stat": "Сила",
+          "value": 1,
+          "text": ""
+        }
+      ],
+      "rq": [],
+      "ss": false
+    }
+  ],
+  "settings": {
+    "Глава 1": [
+      {
+        "category": "Основные",
+        "stats": [
+          {
+            "name": "Сила",
+            "initial": {
+              "value": 0,
+              "text": ""
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

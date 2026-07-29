@@ -1,0 +1,44 @@
+{
+  "tool": "decision-tree",
+  "formatVersion": 3,
+  "data": {
+    "nodes": [
+      {"id": 1, "t": "Начало", "d": "Вы в таверне. У вас 5 золотых.", "c": "Глава 1", "i": false, "acs": [], "sp": false, "rq": []},
+      {"id": 2, "t": "Купить меч", "d": "Торговец продаёт меч за 10 золотых.", "c": "Глава 1", "i": false, "acs": [], "sp": false, "rq": []},
+      {"id": 3, "t": "Заработать деньги", "d": "Вы работаете в порту и получаете 15 золотых.", "c": "Глава 1", "i": false, "acs": [], "sp": false, "rq": []},
+      {"id": 4, "t": "В путь", "d": "Вы готовы отправиться в путешествие.", "c": "Глава 2", "i": false, "acs": [], "sp": false, "rq": [{"varId": "v1", "category": "Ресурсы", "stat": "Золото", "op": ">=", "val": 10}]},
+      {"id": 5, "t": "Сражение", "d": "Вы встречаете разбойников.", "c": "Глава 2", "i": false, "acs": [], "sp": false, "rq": []},
+      {"id": 6, "t": "Победа", "d": "Вы побеждаете благодаря мечу!", "c": "Глава 2", "i": false, "acs": [], "sp": false, "rq": [{"varId": "v2", "category": "Предметы", "stat": "Меч", "op": "==", "val": 1}]}
+    ],
+    "connections": [
+      {"f": 1, "t": 2, "l1": "К торговцу", "l2": "", "cl": false, "cs": [], "rq": [], "ss": false},
+      {"f": 1, "t": 3, "l1": "В порт", "l2": "", "cl": false, "cs": [], "rq": [], "ss": false},
+      {"f": 2, "t": 4, "l1": "", "l2": "", "cl": false, "cs": [{"varId": "v1", "category": "Ресурсы", "stat": "Золото", "value": -10}, {"varId": "v2", "category": "Предметы", "stat": "Меч", "value": 1}], "rq": [], "ss": false},
+      {"f": 3, "t": 4, "l1": "", "l2": "", "cl": false, "cs": [{"varId": "v1", "category": "Ресурсы", "stat": "Золото", "value": 15}], "rq": [], "ss": false},
+      {"f": 4, "t": 5, "l1": "", "l2": "", "cl": false, "cs": [], "rq": [], "ss": false},
+      {"f": 5, "t": 6, "l1": "Сражаться", "l2": "", "cl": false, "cs": [], "rq": [], "ss": false}
+    ],
+    "settings": {
+      "Глава 1": {
+        "categories": [
+          {
+            "category": "Ресурсы",
+            "stats": [
+              {"id": "v1", "name": "Золото", "type": "number", "initial": {"value": 5, "text": ""}}
+            ]
+          },
+          {
+            "category": "Предметы",
+            "stats": [
+              {"id": "v2", "name": "Меч", "type": "flag", "initial": {"value": 0, "text": ""}}
+            ]
+          }
+        ]
+      },
+      "Глава 2": {
+        "categories": []
+      }
+    },
+    "terms": {}
+  }
+}

@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#111827">
+<title>Инструменты</title>
+<style>* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+:root {
+  --tool-toolbar-bg:#141931;
+  --tool-btn-export:#47bd17;
+  --tool-btn-hidden:#d92b3a;
+  --tool-btn-settings:#4a527e;
+  --tool-btn-search:#2f66d8;
+  --tool-btn-theme:#4a527e;
+  --tool-canvas-bg:#f4f2ea;
+  --ds-font-ui:"Segoe UI",Arial,sans-serif;
+  --ds-font-mono:monospace;
+  --ds-radius-sm:4px;
+  --ds-radius-md:6px;
+  --ds-radius-lg:8px;
+  --ds-radius-xl:12px;
+  --ds-gray-950:#0a0e20;
+  --ds-gray-900:#151a31;
+  --ds-gray-800:#1e2440;
+  --ds-gray-700:#2e3556;
+  --ds-gray-600:#3d4570;
+  --ds-gray-500:#6b74a0;
+  --ds-gray-400:#9aa3c7;
+  --ds-gray-200:#e3e6f0;
+  --ds-gray-100:#f2f0e9;
+  --ds-accent:#2f66d8;
+  --ds-accent-strong:#2653b8;
+  --ds-success:#47bd17;
+  --ds-success-strong:#3a9c11;
+  --ds-danger:#d92b3a;
+  --ds-danger-strong:#b81f2d;
+  --ds-warn:#f59e0b;
+}
+.dropdown {
+  position: relative;
+  display: inline-block;
+}
+.dropdown-btn {
+  padding: 9px 14px;
+  background: var(--ds-accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--ds-radius-md);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  transition: background .15s;
+  white-space: nowrap;
+}
+.dropdown-btn:hover,
+.dropdown:hover .dropdown-btn {
+  background: var(--ds-accent-strong);
+}
+.dropdown-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 0;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: var(--ds-radius-lg);
+  min-width: 180px;
+  z-index: 2000;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
+  overflow: hidden;
+  padding-top: 10px;
+  margin-top: 0;
+}
+.dropdown:hover .dropdown-menu {
+  display: block;
+}
+.dropdown-menu::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: transparent;
+}
+.dropdown-menu button {
+  display: block;
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+  color: #333;
+  transition: background .12s;
+  font-weight: 500;
+  font-family:
+    "Segoe UI Emoji",
+    "Apple Color Emoji",
+    "Noto Color Emoji",
+    sans-serif;
+}
+.dropdown-menu button:hover {
+  background: #f0f4f8;
+}
+.dropdown-menu .sep {
+  height: 1px;
+  background: var(--ds-gray-200);
+  margin: 4px 0;
+}
+body.dark-theme .dropdown-menu {
+  background: var(--ds-gray-800);
+  border-color: var(--ds-gray-700);
+}
+body.dark-theme .dropdown-menu button {
+  color: var(--ds-gray-100);
+}
+body.dark-theme .dropdown-menu button:hover {
+  background: var(--ds-gray-700);
+}
+.tool-btn-nobg {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 8px 10px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--ds-radius-md);
+  color: inherit;
+  opacity: .85;
+  transition: opacity .15s, background .15s;
+}
+.tool-btn-nobg:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, .12) !important;
+}
+body.dark-theme .tool-btn-nobg {
+  color: #e3e6f0;
+}
+body.dark-theme .tool-btn-nobg:hover {
+  background: rgba(255, 255, 255, .08) !important;
+}
+.btn-save {
+  background: var(--ds-success);
+  color: #fff;
+}
+.btn-save:hover {
+  background: var(--ds-success-strong);
+}
+.btn-danger {
+  background: var(--ds-danger);
+  color: #fff;
+}
+.btn-danger:hover {
+  background: var(--ds-danger-strong);
+}
+.separator {
+  height: 1px;
+  background: var(--ds-gray-200);
+  margin: 20px 0 5px;
+}
+body.dark-theme .separator {
+  background: var(--ds-gray-600);
+}
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.color-row label {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 140px;
+}
+.color-row input[type=color] {
+  width: 36px;
+  height: 32px;
+  border: none;
+  border-radius: var(--ds-radius-md);
+  cursor: pointer;
+  padding: 2px;
+}
+.color-row input[type=text] {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #ccc;
+  border-radius: var(--ds-radius-md);
+  font-size: 12px;
+  font-family: var(--ds-font-mono);
+}
+body.dark-theme .color-row input[type=text] {
+  background: var(--ds-gray-700);
+  color: var(--ds-gray-100);
+  border-color: var(--ds-gray-600);
+}
+.cp-swatch {
+  width: 36px;
+  height: 32px;
+  border: 1px solid rgba(0, 0, 0, .2);
+  border-radius: var(--ds-radius-md);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35);
+}
+body.dark-theme .cp-swatch {
+  border-color: rgba(255, 255, 255, .25);
+}
+.cp-panel {
+  position: fixed;
+  z-index: 6000;
+  width: 220px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: var(--ds-radius-lg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .3);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+body.dark-theme .cp-panel {
+  background: var(--ds-gray-800);
+  border-color: var(--ds-gray-700);
+}
+.cp-sv {
+  position: relative;
+  width: 100%;
+  height: 130px;
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.cp-sv-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+.cp-hue {
+  position: relative;
+  width: 100%;
+  height: 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  touch-action: none;
+  background:
+    linear-gradient(
+      to right,
+      #f00,
+      #ff0,
+      #0f0,
+      #0ff,
+      #00f,
+      #f0f,
+      #f00);
+}
+.cp-hue-dot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+.cp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cp-preview {
+  width: 32px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, .2);
+  flex-shrink: 0;
+}
+.cp-hex {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: var(--ds-radius-md);
+  font-size: 12px;
+  font-family: var(--ds-font-mono);
+  min-width: 0;
+}
+body.dark-theme .cp-hex {
+  background: var(--ds-gray-700);
+  color: var(--ds-gray-100);
+  border-color: var(--ds-gray-600);
+}
+.cp-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.cp-swatch-mini {
+  height: 20px;
+  border: 1px solid rgba(0, 0, 0, .15);
+  border-radius: 5px;
+  cursor: pointer;
+  padding: 0;
+}
+body.dark-theme .cp-swatch-mini {
+  border-color: rgba(255, 255, 255, .2);
+}
+.hub-body {
+  font-family: var(--ds-font-ui);
+  background: var(--ds-gray-900);
+  color: var(--ds-gray-100);
+  min-height: 100vh;
+}
+.hub {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 48px 24px 64px;
+}
+.hub-header {
+  margin-bottom: 32px;
+}
+.hub-title {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.hub-subtitle {
+  font-size: 14px;
+  color: var(--ds-gray-400);
+  max-width: 520px;
+}
+.hub-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+  margin-bottom: 40px;
+}
+.hub-card {
+  display: block;
+  background: var(--ds-gray-800);
+  border: 1px solid var(--ds-gray-700);
+  border-radius: var(--ds-radius-xl);
+  padding: 20px;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .15s, transform .15s;
+}
+.hub-card:hover {
+  border-color: var(--ds-accent);
+  transform: translateY(-2px);
+}
+.hub-card-icon {
+  font-size: 32px;
+  margin-bottom: 10px;
+}
+.hub-card-name {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.hub-card-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ds-gray-400);
+}
+.hub-open-row {
+  border-top: 1px solid var(--ds-gray-700);
+  padding-top: 28px;
+}
+.hub-open-btn {
+  font-family: var(--ds-font-ui);
+  font-size: 14px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-accent);
+  color: #fff;
+  cursor: pointer;
+}
+.hub-open-btn:hover {
+  background: var(--ds-accent-strong);
+}
+.hub-open-hint {
+  font-size: 12px;
+  color: var(--ds-gray-500);
+  margin-top: 8px;
+}
+.hub-error {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--ds-radius-md);
+  background: rgba(231, 76, 60, .12);
+  border: 1px solid var(--ds-danger);
+  color: var(--ds-gray-100);
+  font-size: 13px;
+}
+</style>
+</head>
+<body class="hub-body">
+<main class="hub">
+  <header class="hub-header">
+    <h1 class="hub-title">Инструменты</h1>
+    <p class="hub-subtitle">Коллекция одностраничных инструментов. Каждый работает офлайн и хранит данные в обычных файлах.</p>
+  </header>
+  <section id="hub-tools" class="hub-cards"></section>
+  <section class="hub-open-row">
+    <button id="hub-open" class="hub-open-btn">📂 Открыть файл проекта</button>
+    <p class="hub-open-hint">Хаб сам определит, каким инструментом открыть файл.</p>
+    <div id="hub-error" class="hub-error" style="display:none"></div>
+  </section>
+</main>
+<script>(()=>{var __create=Object.create;var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __getProtoOf=Object.getPrototypeOf;var __hasOwnProp=Object.prototype.hasOwnProperty;var __commonJS=(cb,mod)=>function __require(){try{return mod||(0,cb[__getOwnPropNames(cb)[0]])((mod={exports:{}}).exports,mod),mod.exports}catch(e){throw mod=0,e}};var __copyProps=(to,from,except,desc)=>{if(from&&typeof from==="object"||typeof from==="function"){for(let key of __getOwnPropNames(from))if(!__hasOwnProp.call(to,key)&&key!==except)__defProp(to,key,{get:()=>from[key],enumerable:!(desc=__getOwnPropDesc(from,key))||desc.enumerable})}return to};var __toESM=(mod,isNodeMode,target)=>(target=mod!=null?__create(__getProtoOf(mod)):{},__copyProps(isNodeMode||!mod||!mod.__esModule?__defProp(target,"default",{value:mod,enumerable:true}):target,mod));var require_lz_string=__commonJS({"node_modules/lz-string/libs/lz-string.js"(exports,module){var LZString2=(function(){var f=String.fromCharCode;var keyStrBase64="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";var keyStrUriSafe="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";var baseReverseDic={};function getBaseValue(alphabet,character){if(!baseReverseDic[alphabet]){baseReverseDic[alphabet]={};for(var i=0;i<alphabet.length;i++){baseReverseDic[alphabet][alphabet.charAt(i)]=i}}return baseReverseDic[alphabet][character]}var LZString3={compressToBase64:function(input){if(input==null)return"";var res=LZString3._compress(input,6,function(a){return keyStrBase64.charAt(a)});switch(res.length%4){default:case 0:return res;case 1:return res+"===";case 2:return res+"==";case 3:return res+"="}},decompressFromBase64:function(input){if(input==null)return"";if(input=="")return null;return LZString3._decompress(input.length,32,function(index){return getBaseValue(keyStrBase64,input.charAt(index))})},compressToUTF16:function(input){if(input==null)return"";return LZString3._compress(input,15,function(a){return f(a+32)})+" "},decompressFromUTF16:function(compressed){if(compressed==null)return"";if(compressed=="")return null;return LZString3._decompress(compressed.length,16384,function(index){return compressed.charCodeAt(index)-32})},compressToUint8Array:function(uncompressed){var compressed=LZString3.compress(uncompressed);var buf=new Uint8Array(compressed.length*2);for(var i=0,TotalLen=compressed.length;i<TotalLen;i++){var current_value=compressed.charCodeAt(i);buf[i*2]=current_value>>>8;buf[i*2+1]=current_value%256}return buf},decompressFromUint8Array:function(compressed){if(compressed===null||compressed===void 0){return LZString3.decompress(compressed)}else{var buf=new Array(compressed.length/2);for(var i=0,TotalLen=buf.length;i<TotalLen;i++){buf[i]=compressed[i*2]*256+compressed[i*2+1]}var result=[];buf.forEach(function(c){result.push(f(c))});return LZString3.decompress(result.join(""))}},compressToEncodedURIComponent:function(input){if(input==null)return"";return LZString3._compress(input,6,function(a){return keyStrUriSafe.charAt(a)})},decompressFromEncodedURIComponent:function(input){if(input==null)return"";if(input=="")return null;input=input.replace(/ /g,"+");return LZString3._decompress(input.length,32,function(index){return getBaseValue(keyStrUriSafe,input.charAt(index))})},compress:function(uncompressed){return LZString3._compress(uncompressed,16,function(a){return f(a)})},_compress:function(uncompressed,bitsPerChar,getCharFromInt){if(uncompressed==null)return"";var i,value,context_dictionary={},context_dictionaryToCreate={},context_c="",context_wc="",context_w="",context_enlargeIn=2,context_dictSize=3,context_numBits=2,context_data=[],context_data_val=0,context_data_position=0,ii;for(ii=0;ii<uncompressed.length;ii+=1){context_c=uncompressed.charAt(ii);if(!Object.prototype.hasOwnProperty.call(context_dictionary,context_c)){context_dictionary[context_c]=context_dictSize++;context_dictionaryToCreate[context_c]=true}context_wc=context_w+context_c;if(Object.prototype.hasOwnProperty.call(context_dictionary,context_wc)){context_w=context_wc}else{if(Object.prototype.hasOwnProperty.call(context_dictionaryToCreate,context_w)){if(context_w.charCodeAt(0)<256){for(i=0;i<context_numBits;i++){context_data_val=context_data_val<<1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}}value=context_w.charCodeAt(0);for(i=0;i<8;i++){context_data_val=context_data_val<<1|value&1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=value>>1}}else{value=1;for(i=0;i<context_numBits;i++){context_data_val=context_data_val<<1|value;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=0}value=context_w.charCodeAt(0);for(i=0;i<16;i++){context_data_val=context_data_val<<1|value&1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=value>>1}}context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}delete context_dictionaryToCreate[context_w]}else{value=context_dictionary[context_w];for(i=0;i<context_numBits;i++){context_data_val=context_data_val<<1|value&1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=value>>1}}context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}context_dictionary[context_wc]=context_dictSize++;context_w=String(context_c)}}if(context_w!==""){if(Object.prototype.hasOwnProperty.call(context_dictionaryToCreate,context_w)){if(context_w.charCodeAt(0)<256){for(i=0;i<context_numBits;i++){context_data_val=context_data_val<<1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}}value=context_w.charCodeAt(0);for(i=0;i<8;i++){context_data_val=context_data_val<<1|value&1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=value>>1}}else{value=1;for(i=0;i<context_numBits;i++){context_data_val=context_data_val<<1|value;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=0}value=context_w.charCodeAt(0);for(i=0;i<16;i++){context_data_val=context_data_val<<1|value&1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=value>>1}}context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}delete context_dictionaryToCreate[context_w]}else{value=context_dictionary[context_w];for(i=0;i<context_numBits;i++){context_data_val=context_data_val<<1|value&1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=value>>1}}context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}}value=2;for(i=0;i<context_numBits;i++){context_data_val=context_data_val<<1|value&1;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else{context_data_position++}value=value>>1}while(true){context_data_val=context_data_val<<1;if(context_data_position==bitsPerChar-1){context_data.push(getCharFromInt(context_data_val));break}else context_data_position++}return context_data.join("")},decompress:function(compressed){if(compressed==null)return"";if(compressed=="")return null;return LZString3._decompress(compressed.length,32768,function(index){return compressed.charCodeAt(index)})},_decompress:function(length,resetValue,getNextValue){var dictionary=[],next,enlargeIn=4,dictSize=4,numBits=3,entry="",result=[],i,w,bits,resb,maxpower,power,c,data={val:getNextValue(0),position:resetValue,index:1};for(i=0;i<3;i+=1){dictionary[i]=i}bits=0;maxpower=Math.pow(2,2);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}switch(next=bits){case 0:bits=0;maxpower=Math.pow(2,8);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}c=f(bits);break;case 1:bits=0;maxpower=Math.pow(2,16);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}c=f(bits);break;case 2:return""}dictionary[3]=c;w=c;result.push(c);while(true){if(data.index>length){return""}bits=0;maxpower=Math.pow(2,numBits);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}switch(c=bits){case 0:bits=0;maxpower=Math.pow(2,8);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}dictionary[dictSize++]=f(bits);c=dictSize-1;enlargeIn--;break;case 1:bits=0;maxpower=Math.pow(2,16);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}dictionary[dictSize++]=f(bits);c=dictSize-1;enlargeIn--;break;case 2:return result.join("")}if(enlargeIn==0){enlargeIn=Math.pow(2,numBits);numBits++}if(dictionary[c]){entry=dictionary[c]}else{if(c===dictSize){entry=w+w.charAt(0)}else{return null}}result.push(entry);dictionary[dictSize++]=w+entry.charAt(0);enlargeIn--;w=entry;if(enlargeIn==0){enlargeIn=Math.pow(2,numBits);numBits++}}}};return LZString3})();if(typeof define==="function"&&define.amd){define(function(){return LZString2})}else if(typeof module!=="undefined"&&module!=null){module.exports=LZString2}else if(typeof angular!=="undefined"&&angular!=null){angular.module("LZString",[]).factory("LZString",function(){return LZString2})}}});function downloadBlob(data,filename,mimeType="application/octet-stream"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:mimeType}));a.download=filename;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(()=>URL.revokeObjectURL(a.href),5e3)}function createFileIO(opts={}){const suggestedName=opts.suggestedName||"file.txt";const mimeType=opts.mimeType||"text/plain";const extensions=opts.extensions||[".txt"];const description=opts.description||"File";const fsTypes=[{description,accept:{[mimeType]:extensions}}];const hasFS=typeof window!=="undefined"&&"showSaveFilePicker"in window;let handle=null;return{hasHandle:()=>!!handle,currentName:()=>handle?handle.name:null,forget(){handle=null},async open(){if(hasFS&&"showOpenFilePicker"in window){try{const[h]=await window.showOpenFilePicker({types:fsTypes,multiple:false});const f=await h.getFile();handle=h;return{text:await f.text(),name:f.name}}catch(e){if(e&&e.name==="AbortError")return null}}return new Promise(resolve=>{const inp=document.createElement("input");inp.type="file";inp.accept=extensions.join(",");inp.onchange=e=>{const f=e.target.files[0];if(!f){resolve(null);return}const rdr=new FileReader;rdr.onload=ev=>resolve({text:String(ev.target.result),name:f.name});rdr.readAsText(f)};inp.click()})},async save(text){if(handle){try{const w=await handle.createWritable();await w.write(text);await w.close();return true}catch(e){if(e&&e.name==="AbortError")return false;console.warn("save to remembered file failed, falling back to saveAs:",e);handle=null}}return this.saveAs(text)},async saveAs(text){if(hasFS){try{const h=await window.showSaveFilePicker({suggestedName,types:fsTypes});const w=await h.createWritable();await w.write(text);await w.close();handle=h;return true}catch(e){if(e&&e.name==="AbortError")return false;console.warn("showSaveFilePicker/write failed, falling back to download:",e)}}let name=suggestedName;if(opts.promptName){const n=await opts.promptName(suggestedName);if(n===null)return false;if(n)name=n}downloadBlob(text,name,mimeType);return true}}}var import_lz_string=__toESM(require_lz_string(),1);var PREFIX="#s=";function encodeStateToHash(obj){return PREFIX+import_lz_string.default.compressToEncodedURIComponent(JSON.stringify(obj))}var TOOLS=[{id:"decision-tree",page:"tree.html",icon:"🌳",name:"Дерево решений",description:"Блоки, связи, требования и эффекты; поиск путей, режим прохождения, экспорт в Mermaid/GraphML/Twine."},{id:"kanban",page:"kanban.html",icon:"📋",name:"Канбан",description:"Простая доска задач: колонки, карточки, перетаскивание; undo/redo, автосейв, шаринг ссылкой."}];function toolById(id){return TOOLS.find(t=>t.id===id)||null}function resolveTool(raw){if(!raw||typeof raw!=="object"||Array.isArray(raw)){return{error:"not-a-project"}}if(raw.tool===void 0&&raw.formatVersion===void 0){return{tool:TOOLS[0]}}const tool=toolById(raw.tool);return tool?{tool}:{error:"unknown-tool:"+raw.tool}}function resolveOpenUrl(raw){const r=resolveTool(raw);if("error"in r)return r;return{url:r.tool.page+encodeStateToHash(raw)}}var $=id=>document.getElementById(id);function renderCards(){const host=$("hub-tools");host.textContent="";for(const tool of TOOLS){const card=document.createElement("a");card.className="hub-card";card.href=tool.page;const icon=document.createElement("div");icon.className="hub-card-icon";icon.textContent=tool.icon;const name=document.createElement("div");name.className="hub-card-name";name.textContent=tool.name;const desc=document.createElement("div");desc.className="hub-card-desc";desc.textContent=tool.description;card.append(icon,name,desc);host.appendChild(card)}}function showError(msg){const el=$("hub-error");el.textContent=msg;el.style.display=msg?"block":"none"}var projectFile=createFileIO({suggestedName:"project.json",description:"Project file",extensions:[".json"],mimeType:"application/json"});async function openProjectFile(){showError("");const res=await projectFile.open();if(!res)return;let raw;try{raw=JSON.parse(res.text)}catch{showError("Файл не читается: это не JSON.");return}const r=resolveOpenUrl(raw);if("error"in r){showError(r.error==="not-a-project"?"Файл не похож на проект: нет данных инструмента.":"Файл создан неизвестным инструментом: "+r.error.slice("unknown-tool:".length));return}location.href=r.url}renderCards();$("hub-open").onclick=openProjectFile;if(typeof window!=="undefined"){window.__hub={TOOLS,resolveOpenUrl}}})();
+</script>
+</body>
+</html>

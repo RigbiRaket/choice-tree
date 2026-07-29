@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#151a31">
+<title>Дерево выбора</title>
+<style><!--APP_CSS--></style>
+</head>
+<body>
+<div class="toolbar">
+ <div class="dropdown btn-success">
+   <button class="dropdown-btn">💾 Экспорт / Импорт ▾</button>
+   <div class="dropdown-menu">
+     <button id="export-json">💾 Экспорт JSON</button>
+     <button id="export-as-btn">📤 Экспортировать как…</button>
+     <button id="share-url">🔗 Поделиться ссылкой</button>
+     <div class="sep"></div>
+     <button id="import-json">📂 Импорт JSON</button>
+     <div class="sep"></div>
+     <button id="templates-btn">📄 Шаблоны…</button>
+     <button id="preset-save">📄 Сохранить как шаблон</button>
+   </div>
+ </div>
+ <div class="dropdown btn-warning">
+   <button class="dropdown-btn">👁️ Скрываемые объекты ▾</button>
+   <div class="dropdown-menu">
+     <button id="toggle-desc">📝 Раскрыть описания</button>
+     <button id="toggle-spoilers">🙈 Раскрыть спойлеры</button>
+     <button id="toggle-stats">📊 Раскрыть эффекты</button>
+     <button id="toggle-reqs">🙈 Скрыть требования</button>
+     <button id="toggle-achs">🏆 Скрыть достижения</button>
+   </div>
+ </div>
+ <div class="dropdown btn-settings">
+   <button class="dropdown-btn">⚙️ Настройки ▾</button>
+   <div class="dropdown-menu">
+     <button id="open-settings">📋 Критерии</button>
+     <button id="open-palette">🎨 Цветовая палитра</button>
+     <button id="open-other">🔧 Другое</button>
+     <button id="open-diagnostics">🔍 Проблемы</button>
+     <div class="sep"></div>
+     <button id="reset-data" class="menu-danger">🗑️ Сбросить данные</button>
+   </div>
+ </div>
+ <button class="tool-btn-nobg" id="history-toggle" title="История">📜</button>
+ <div class="help-dropdown" id="help-dropdown">
+   <button class="tool-btn-nobg" id="help-toggle" title="Справка">❓</button>
+   <div class="dropdown-menu help-menu" id="help-menu"></div>
+ </div>
+ <button class="tool-btn-nobg" id="open-walkthrough" title="Режим прохождения">▶️</button>
+ <div class="search-box">
+   <button class="search-toggle-btn" id="search-toggle" title="Поиск">🔍</button>
+   <input id="search-input" type="text" class="hidden">
+   <div class="search-suggestions" id="search-suggestions"></div>
+   <button id="theme-toggle" class="theme-btn" title="Переключитьтему">☀️</button>
+ </div>
+</div>
+<!-- Реальные кнопки экспорта/шаблонов (проблема 2): их обработчики и id сохранены,
+     но сами кнопки живут скрыто — доступ через модальные окна «Экспортировать как» и «Шаблоны». -->
+<div id="hidden-actions" style="display:none">
+ <button id="export-png">🖼️ Экспорт PNG</button>
+ <button id="export-jpeg">🖼️ Экспорт JPEG</button>
+ <button id="export-svg">🖼️ Экспорт SVG</button>
+ <button id="export-mermaid">📊 Экспорт Mermaid</button>
+ <button id="export-graphml">🔗 Экспорт GraphML</button>
+ <button id="export-twine">📖 Экспорт Twine</button>
+ <button id="export-json-as">💾 Сохранить как…</button>
+ <button id="preset-empty">📄 Новое: пустое дерево</button>
+ <button id="preset-linear">📄 Пример: линейная история</button>
+ <button id="preset-branching">📄 Пример: ветвление</button>
+ <button id="preset-requirements">📄 Пример: с условиями</button>
+ <div id="user-presets-host"></div>
+</div>
+<div id="canvas" class="canvas">
+ <svg id="svg"><g id="viewport"></g></svg>
+</div>
+<div id="node-editor" class="editor-panel" style="display:none">
+ <h3><span id="t-node-editor-title">Блок</span> (ID:<span id="node-id-display"></span>)</h3>
+ <label class="sp-check-row">
+   <input type="checkbox" id="node-sp"><span id="t-node-sp">Второстепенное событие</span>
+ </label>
+ <label><span id="t-node-title-lbl">Заголовок:</span><input id="node-title" type="text"></label>
+ <label><span id="t-node-desc-lbl">Описание:</span><textarea id="node-desc" rows="4"></textarea></label>
+ <label><span id="t-node-chapter-lbl">Глава:</span><input id="node-chapter" type="text"></label>
+ <div class="separator"></div>
+ <label style="font-weight:700;font-size:13px;margin:10px 0 4px;display:block" id="t-node-reqs-lbl">Требования:</label>
+ <div id="node-req-list"></div>
+ <button id="add-node-req">+ Добавить требование</button>
+ <div class="separator"></div>
+ <label style="font-weight:700;font-size:13px" id="t-node-achs-lbl">Достижения:</label>
+ <div id="node-ach-list" style="margin:8px 0"></div>
+ <button id="add-node-ach" style="padding:7px 12px;border-radius:6px;border:1px solid #3d4570;background:#7c3aed;color:#fff;cursor:pointer;font-size:13px;font-weight:600">+ Добавить достижение</button>
+ <div class="editor-actions">
+   <button id="delete-node" class="btn-danger">Удалить блок</button>
+   <button id="close-editor">Закрыть</button>
+ </div>
+</div>
+<div id="conn-editor" class="editor-panel" style="display:none">
+ <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+   <h3 style="margin:0" id="conn-editor-title">Связь(Вариант→Эффект)</h3>
+   <div id="conn-nav" style="display:flex;align-items:center;gap:4px;opacity:0;pointer-events:none">
+     <button id="conn-prev" title="Предыдущаясвязь" style="padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">‹</button>
+     <span id="conn-counter" style="font-size:12px;opacity:.7;white-space:nowrap;min-width:36px;text-align:center">1 /1</span>
+     <button id="conn-next" title="Следующаясвязь" style="padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">›</button>
+     <button id="conn-move-up" title="Выше" style="margin-left:6px;padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">↑</button>
+     <button id="conn-move-down" title="Ниже" style="padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">↓</button>
+   </div>
+ </div>
+ <label><span id="t-conn-label1-lbl">Вариант:</span><input id="conn-label1" type="text"></label>
+ <div class="separator"></div>
+ <label style="font-weight:700;font-size:13px;margin:10px 0 4px;display:block" id="t-conn-reqs-lbl">Требования:</label>
+ <div id="conn-req-list"></div>
+ <button id="add-conn-req">+ Добавить требование</button>
+ <div class="separator"></div>
+ <label id="t-conn-effs-lbl">Эффекты:</label>
+ <div id="stat-effects-list"></div>
+ <button id="add-stat-effect">+ Добавить эффект</button>
+ <div class="editor-actions">
+   <button id="delete-conn" class="btn-danger">Удалить связь</button>
+   <button id="close-conn">Закрыть</button>
+ </div>
+</div>
+<div id="settings-editor" class="editor-panel settings-editor-panel" style="display:none">
+ <h3 id="t-settings-title">Критерии глав</h3>
+ <label><span id="t-settings-chapter-lbl">Глава:</span><select id="settings-chapter"></select></label>
+ <div id="settings-schema-list"></div>
+ <div class="editor-actions">
+   <button id="add-settings-category">+ Добавить эффект</button>
+   <button id="settings-pick-effects">Выбрать существующие эффекты</button>
+   <button id="save-settings" class="btn-save">Сохранить</button>
+   <button id="close-settings">Закрыть</button>
+ </div>
+</div>
+<div class="palette-panel" id="palette-panel">
+ <div class="panel-head">
+   <h3 style="margin:0" id="t-palette-title">🎨 Цветовая палитра</h3>
+   <div style="display:flex;align-items:center;gap:8px">
+     <span style="font-size:12px;opacity:.7" id="t-palette-theme-lbl">Тема:</span>
+     <button id="palette-theme-light" class="palette-theme-btn" style="padding:4px 10px;border-radius:6px;border:1.5px solid #ccc;cursor:pointer;font-size:12px;font-weight:700">☀️Светлая</button>
+     <button id="palette-theme-dark" class="palette-theme-btn" style="padding:4px 10px;border-radius:6px;border:1.5px solid #2e3556;cursor:pointer;font-size:12px;font-weight:700">🌙Тёмная</button>
+     <button class="palette-reset-btn" id="palette-reset" title="Сбросить тему">↺</button>
+     <button class="panel-close-x" id="palette-close" title="Закрыть">✕</button>
+   </div>
+ </div>
+ <div id="palette-groups"></div>
+</div>
+<div class="other-settings-panel" id="other-panel">
+ <div class="panel-head">
+   <h3 id="t-other-title" style="margin:0">🔧 Другое</h3>
+   <button class="panel-close-x" id="other-close" title="Закрыть">✕</button>
+ </div>
+ <label class="check-row" id="row-hide-top">
+   <input type="checkbox" id="cb-hide-top"><span id="t-hide-top">Скрыть верхнюю часть блока</span>
+ </label>
+ <label class="check-row" id="row-hide-id">
+   <input type="checkbox" id="cb-hide-id"><span id="t-hide-id">Скрыть ID</span>
+ </label>
+ <label class="check-row" id="row-hide-btns">
+   <input type="checkbox" id="cb-hide-btns"><span id="t-hide-btns">Скрыть кнопки</span>
+ </label>
+ <div class="separator"></div>
+ <h3 id="t-terms-title" style="font-size:14px;margin:8px 0 4px">📖 Термины проекта</h3>
+ <div id="terms-list"></div>
+ <div class="separator"></div>
+ <h3 id="t-btn-texts-title" style="font-size:14px;margin:8px 0 4px">✏️ Текст кнопок</h3>
+ <div id="btn-texts-list"></div>
+</div>
+<div class="diagnostics-panel" id="diagnostics-panel" style="display:none">
+ <div class="panel-head">
+   <h3 style="margin:0" id="t-diag-head">🔍 Проблемы</h3>
+   <button class="panel-close-x" id="diagnostics-close" title="Закрыть">✕</button>
+ </div>
+ <div id="diagnostics-content"></div>
+</div>
+<div class="walkthrough-panel" id="walkthrough-panel" style="display:none">
+ <div class="panel-head">
+   <h3 id="t-walkthrough-title" style="margin:0">Режим прохождения</h3>
+   <button class="panel-close-x" id="walkthrough-close" title="Закрыть">✕</button>
+ </div>
+ <div id="walkthrough-content"></div>
+</div>
+<div id="minimap-container" title="Мини-картанавигации">
+ <svg id="minimap-svg" xmlns="http://www.w3.org/2000/svg">
+   <g id="minimap-content"></g>
+   <rect id="minimap-viewport-rect" x="0" y="0" width="50" height="40"></rect>
+ </svg>
+</div>
+<div id="path-variants-panel">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+   <span style="font-size:13px;font-weight:700;color:#9aa3c7" id="path-variants-title">Пути до блока:</span>
+   <button id="path-variants-close" style="background:none;border:none;color:#6b74a0;cursor:pointer;font-size:16px;padding:0 4px">✕</button>
+ </div>
+ <div id="path-variants-spinner" style="display:none;padding:20px;text-align:center;color:#9aa3c7">
+   <span id="t-loading">Загрузка путей...</span>
+ </div>
+ <div id="path-variants-list"></div>
+</div>
+<div id="history-panel" class="history-panel">
+ <div class="history-head">
+   <span id="t-history-title">История</span>
+   <button id="history-close" title="Закрыть">✕</button>
+ </div>
+ <div id="history-list"></div>
+</div>
+<script type="application/json" id="preset-linear-data"><!--PRESET_LINEAR--></script>
+<script type="application/json" id="preset-branching-data"><!--PRESET_BRANCHING--></script>
+<script type="application/json" id="preset-requirements-data"><!--PRESET_REQUIREMENTS--></script>
+<script><!--APP_JS--></script>
+</body>
+</html>

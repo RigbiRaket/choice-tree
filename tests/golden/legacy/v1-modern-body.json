@@ -1,0 +1,46 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "t": "Старт",
+      "d": "",
+      "c": "Пролог",
+      "i": false,
+      "acs": [],
+      "sp": false,
+      "rq": []
+    },
+    {
+      "id": 2,
+      "t": "Выбор",
+      "d": "",
+      "c": "Пролог",
+      "i": false,
+      "acs": [
+        {
+          "text": "Первый шаг",
+          "imgUrl": "",
+          "steamDesc": "",
+          "howToGet": "",
+          "pathType": null,
+          "pathId": null
+        }
+      ],
+      "sp": true,
+      "rq": []
+    }
+  ],
+  "connections": [
+    {
+      "f": 1,
+      "t": 2,
+      "l1": "Шагнуть",
+      "l2": "",
+      "cl": false,
+      "cs": [],
+      "rq": [],
+      "ss": false
+    }
+  ],
+  "settings": {}
+}

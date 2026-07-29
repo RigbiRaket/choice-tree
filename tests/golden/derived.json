@@ -1,0 +1,53 @@
+{
+  "nodes": [
+    { "id": 1, "t": "Старт", "c": "Глава 1" },
+    { "id": 2, "t": "Развилка", "c": "Глава 1" },
+    { "id": 3, "t": "Сумма достаточна", "c": "Глава 1",
+      "rq": [
+        { "category": "Личность", "stat": "Дух", "varId": "v3", "type": "number", "operator": ">=", "value": 3, "joinOp": "and", "text": "" }
+      ]
+    },
+    { "id": 4, "t": "Сумма велика (недостижимо)", "c": "Глава 1",
+      "rq": [
+        { "category": "Личность", "stat": "Дух", "varId": "v3", "type": "number", "operator": ">=", "value": 99, "joinOp": "and", "text": "" }
+      ]
+    },
+    { "id": 5, "t": "Продолжение силы", "c": "Глава 1",
+      "rq": [
+        { "category": "Личность", "stat": "Эхо силы", "varId": "v4", "type": "number", "operator": ">=", "value": 2, "joinOp": "and", "text": "" }
+      ]
+    }
+  ],
+  "connections": [
+    { "f": 1, "t": 2, "l1": "Тренировка", "cl": false, "rq": [],
+      "cs": [
+        { "category": "Личность", "stat": "Сила", "varId": "v1", "value": 2, "text": "" },
+        { "category": "Личность", "stat": "Благородство", "varId": "v2", "value": 1, "text": "" }
+      ] },
+    { "f": 2, "t": 3, "l1": "К сумме", "cl": false, "cs": [], "rq": [] },
+    { "f": 2, "t": 4, "l1": "К большой сумме", "cl": false, "cs": [], "rq": [] },
+    { "f": 2, "t": 5, "l1": "К продолжению", "cl": false, "cs": [], "rq": [] }
+  ],
+  "settings": {
+    "Глава 1": {
+      "categories": [
+        {
+          "category": "Личность",
+          "stats": [
+            { "id": "v1", "name": "Сила", "type": "number", "initial": { "value": 0, "text": "" } },
+            { "id": "v2", "name": "Благородство", "type": "number", "initial": { "value": 0, "text": "" } },
+            { "id": "v3", "name": "Дух", "type": "number", "initial": { "value": 0, "text": "" },
+              "derived": { "op": "sum", "operands": [
+                { "varId": "v1", "category": "Личность", "stat": "Сила" },
+                { "varId": "v2", "category": "Личность", "stat": "Благородство" }
+              ] } },
+            { "id": "v4", "name": "Эхо силы", "type": "number", "initial": { "value": 0, "text": "" },
+              "derived": { "op": "continue", "operands": [
+                { "varId": "v1", "category": "Личность", "stat": "Сила" }
+              ] } }
+          ]
+        }
+      ]
+    }
+  }
+}

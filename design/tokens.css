@@ -1,0 +1,45 @@
+/* design/tokens.css — дизайн-токены (этап 4.3).
+   Общий фундамент для всех инструментов сайта: подключается ПЕРВЫМ,
+   до components.css и стилей конкретного инструмента.
+
+   Два слоя переменных:
+   --tool-* — мост «палитра → CSS»: applyPalette() инструмента пишет их в :root
+              через style.setProperty; значения ниже — дефолты до инициализации.
+   --ds-*   — статические токены дизайн-системы (шрифт, радиусы, базовые серые,
+              акценты). Используются components.css и стилями инструментов. */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  /* мост палитры (пишутся из JS) */
+  --tool-toolbar-bg:#141931;
+  --tool-btn-export:#47bd17;
+  --tool-btn-hidden:#d92b3a;
+  --tool-btn-settings:#4a527e;
+  --tool-btn-search:#2f66d8;
+  --tool-btn-theme:#4a527e;
+  --tool-canvas-bg:#f4f2ea;
+  /* статические токены */
+  --ds-font-ui:'Segoe UI',Arial,sans-serif;
+  --ds-font-mono:monospace;
+  --ds-radius-sm:4px;
+  --ds-radius-md:6px;
+  --ds-radius-lg:8px;
+  --ds-radius-xl:12px;
+  /* нейтральные (тёмная гамма — фоны панелей/инпутов, светлая — рамки/текст) */
+  --ds-gray-950:#0a0e20;
+  --ds-gray-900:#151a31;
+  --ds-gray-800:#1e2440;
+  --ds-gray-700:#2e3556;
+  --ds-gray-600:#3d4570;
+  --ds-gray-500:#6b74a0;
+  --ds-gray-400:#9aa3c7;
+  --ds-gray-200:#e3e6f0;
+  --ds-gray-100:#f2f0e9;
+  /* акценты */
+  --ds-accent:#2f66d8;
+  --ds-accent-strong:#2653b8;
+  --ds-success:#47bd17;
+  --ds-success-strong:#3a9c11;
+  --ds-danger:#d92b3a;
+  --ds-danger-strong:#b81f2d;
+  --ds-warn:#f59e0b;
+}

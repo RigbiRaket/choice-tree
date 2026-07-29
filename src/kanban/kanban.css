@@ -1,0 +1,127 @@
+/* src/kanban/kanban.css — стили канбана (этап 7.4).
+   Подключается ПОСЛЕ design/tokens.css и design/components.css;
+   использует только --ds-* токены — как стили любого инструмента сайта. */
+.kb-body{
+  font-family:var(--ds-font-ui);
+  background:var(--ds-gray-900);
+  color:var(--ds-gray-100);
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+.kb-toolbar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 16px;
+  background:var(--ds-gray-800);
+  border-bottom:1px solid var(--ds-gray-700);
+  flex-wrap:wrap;
+}
+.kb-home{font-size:16px;text-decoration:none;padding:4px 6px;border-radius:var(--ds-radius-sm)}
+.kb-home:hover{background:var(--ds-gray-700)}
+.kb-app-title{font-size:15px;font-weight:600;margin-right:8px}
+.kb-toolbar .separator{width:1px;align-self:stretch;background:var(--ds-gray-700);margin:0 4px}
+.kb-toolbar button{
+  font-family:var(--ds-font-ui);
+  font-size:12.5px;
+  padding:6px 12px;
+  border:none;
+  border-radius:var(--ds-radius-md);
+  background:var(--ds-gray-700);
+  color:var(--ds-gray-100);
+  cursor:pointer;
+}
+.kb-toolbar button:hover{background:var(--ds-gray-600)}
+.kb-toolbar button:disabled{opacity:.4;cursor:default}
+.kb-toolbar .btn-save{background:var(--ds-success-strong)}
+.kb-toolbar .btn-save:hover{background:var(--ds-success)}
+.kb-board{
+  flex:1;
+  display:flex;
+  align-items:flex-start;
+  gap:14px;
+  padding:18px;
+  overflow-x:auto;
+}
+.kb-col{
+  width:270px;
+  flex-shrink:0;
+  background:var(--ds-gray-800);
+  border:1px solid var(--ds-gray-700);
+  border-radius:var(--ds-radius-lg);
+  padding:10px;
+}
+.kb-col-head{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.kb-col-title{
+  flex:1;
+  font-family:var(--ds-font-ui);
+  font-size:13.5px;
+  font-weight:600;
+  background:transparent;
+  border:1px solid transparent;
+  border-radius:var(--ds-radius-sm);
+  color:var(--ds-gray-100);
+  padding:4px 6px;
+}
+.kb-col-title:hover,.kb-col-title:focus{border-color:var(--ds-gray-600);background:var(--ds-gray-900);outline:none}
+.kb-icon-btn{
+  border:none;
+  background:transparent;
+  color:var(--ds-gray-500);
+  font-size:12px;
+  cursor:pointer;
+  padding:4px 6px;
+  border-radius:var(--ds-radius-sm);
+}
+.kb-icon-btn:hover{color:var(--ds-danger);background:var(--ds-gray-900)}
+.kb-cards{display:flex;flex-direction:column;gap:8px;min-height:8px}
+.kb-card{
+  display:flex;
+  align-items:flex-start;
+  background:var(--ds-gray-900);
+  border:1px solid var(--ds-gray-700);
+  border-radius:var(--ds-radius-md);
+  padding:6px;
+  cursor:grab;
+}
+.kb-card:active{cursor:grabbing}
+.kb-card-text{
+  flex:1;
+  font-family:var(--ds-font-ui);
+  font-size:12.5px;
+  line-height:1.45;
+  background:transparent;
+  border:none;
+  color:var(--ds-gray-100);
+  resize:vertical;
+  min-height:34px;
+}
+.kb-card-text:focus{outline:none}
+.kb-card-del{align-self:flex-start}
+.kb-add-card{
+  width:100%;
+  margin-top:8px;
+  font-family:var(--ds-font-ui);
+  font-size:12px;
+  padding:7px;
+  border:1px dashed var(--ds-gray-600);
+  border-radius:var(--ds-radius-md);
+  background:transparent;
+  color:var(--ds-gray-400);
+  cursor:pointer;
+}
+.kb-add-card:hover{border-color:var(--ds-accent);color:var(--ds-accent)}
+.kb-add-col{
+  width:220px;
+  flex-shrink:0;
+  font-family:var(--ds-font-ui);
+  font-size:13px;
+  padding:12px;
+  border:1px dashed var(--ds-gray-600);
+  border-radius:var(--ds-radius-lg);
+  background:transparent;
+  color:var(--ds-gray-400);
+  cursor:pointer;
+}
+.kb-add-col:hover{border-color:var(--ds-accent);color:var(--ds-accent)}
