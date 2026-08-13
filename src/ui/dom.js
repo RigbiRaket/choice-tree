@@ -49,6 +49,8 @@ export function getWrappedLines(text, maxChars) {
 
 export function updateTransform() {
   viewport.setAttribute('transform', `translate(${S.canvasOffsetX},${S.canvasOffsetY})scale(${S.scale})`);
+  if(S.fx.scheduleMinimap)S.fx.scheduleMinimap();
+  if(S.fx.syncZoomControl)S.fx.syncZoomControl();
 }
 
 export function isEditingField() {

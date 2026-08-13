@@ -7,6 +7,8 @@ import {createFileIO, createAutosave, downloadBlob} from '../core/fileio.js';
 import {showConfirm} from '../core/ui.js';
 import {installErrorHandler} from '../core/errors.js';
 import {buildShareUrl, decodeStateFromHash} from '../core/share.js';
+import {createIcon, setIconText, setIconTooltip} from '../ui/icons.js';
+import {initIconTooltips} from '../ui/nodetooltip.js';
 import {emptyBoard, wrapBoard, unwrapBoard, normalizeBoard,
         addColumn, renameColumn, deleteColumn,
         addCard, editCard, deleteCard, moveCard} from './model.js';
@@ -58,8 +60,8 @@ function render() {
     title.onchange = () => { renameColumn(board, col.id, title.value); commit('Переименовать колонку', {coalesce: true}); };
     const del = document.createElement('button');
     del.className = 'kb-icon-btn';
-    del.textContent = '✕';
-    del.title = 'Удалить колонку';
+    del.appendChild(createIcon('delete'));
+    setIconTooltip(del, 'Удалить колонку');
     del.onclick = async () => {
       if (col.cards.length &&
           !await showConfirm(`Удалить колонку «${col.title}» и её карточки (${col.cards.length})?`, {okText: 'Удалить', danger: true})) return;
@@ -98,7 +100,7 @@ function render() {
 
     const add = document.createElement('button');
     add.className = 'kb-add-card';
-    add.textContent = '+ Карточка';
+    setIconText(add, 'add-node', 'Карточка');
     add.onclick = () => {
       addCard(board, col.id, '');
       commit('Добавить карточку');
@@ -113,7 +115,7 @@ function render() {
   }
   const addCol = document.createElement('button');
   addCol.className = 'kb-add-col';
-  addCol.textContent = '+ Колонка';
+  setIconText(addCol, 'add-child', 'Колонка');
   addCol.onclick = () => {
     addColumn(board, 'Колонка');
     commit('Добавить колонку');
@@ -140,8 +142,8 @@ function renderCard(card) {
   text.onchange = () => { editCard(board, card.id, text.value); commit('Изменить карточку', {coalesce: true}); };
   const del = document.createElement('button');
   del.className = 'kb-icon-btn kb-card-del';
-  del.textContent = '✕';
-  del.title = 'Удалить карточку';
+  del.appendChild(createIcon('delete'));
+  setIconTooltip(del, 'Удалить карточку');
   del.onclick = () => {
     deleteCard(board, card.id);
     commit('Удалить карточку');
@@ -205,6 +207,7 @@ document.addEventListener('keydown', e => {
 const autosave = createAutosave({dbName: 'kanban-autosave', debounceMs: 1500});
 
 async function init() {
+  initIconTooltips();
   installErrorHandler({
     appName: 'kanban',
     version: String('7.4'),

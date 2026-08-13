@@ -4,6 +4,8 @@
 // Использует core/ (fileio) и design/*.css — как любой инструмент коллекции.
 import {createFileIO} from '../core/fileio.js';
 import {TOOLS, resolveOpenUrl} from './router.js';
+import {createIcon} from '../ui/icons.js';
+import {initIconTooltips} from '../ui/nodetooltip.js';
 
 const $ = id => document.getElementById(id);
 
@@ -14,16 +16,20 @@ function renderCards() {
     const card = document.createElement('a');
     card.className = 'hub-card';
     card.href = tool.page;
+    card.classList.add('tool-link-card');
     const icon = document.createElement('div');
     icon.className = 'hub-card-icon';
-    icon.textContent = tool.icon;
+    icon.appendChild(createIcon(tool.icon));
     const name = document.createElement('div');
     name.className = 'hub-card-name';
     name.textContent = tool.name;
     const desc = document.createElement('div');
     desc.className = 'hub-card-desc';
     desc.textContent = tool.description;
-    card.append(icon, name, desc);
+    const meta = document.createElement('div');
+    meta.className = 'hub-card-meta';
+    meta.textContent = 'Открыть инструмент';
+    card.append(icon, name, desc, meta);
     host.appendChild(card);
   }
 }
@@ -61,6 +67,7 @@ async function openProjectFile() {
   location.href = r.url;
 }
 
+initIconTooltips();
 renderCards();
 $('hub-open').onclick = openProjectFile;
 

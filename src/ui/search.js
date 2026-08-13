@@ -4,6 +4,7 @@ import {S} from '../state.js';
 import {$,canvas,updateTransform} from './dom.js';
 import {editNode,editConnection,positionConnEditor} from './editors.js';
 import {showPathVariants} from './pathpanel.js';
+import {createIcon} from './icons.js';
 
 // Текст требования/эффекта для поиска и подсказок: «Категория/Стат значение»
 const reqText=r=>r?[r.category,r.stat,r.operator,r.value,r.text].filter(v=>v!==undefined&&v!==null&&v!=='').join(' '):'';
@@ -56,27 +57,24 @@ function showSearchSuggestions(){
     const item=document.createElement('div');item.className='search-suggestion-item';
     const title=document.createElement('div');title.className='s-title';title.innerHTML=highlightMatch(node.title,matchField==='title'?q:'');
     if(!title.innerHTML||title.innerHTML==='')title.textContent=node.title;
-    const chapter=document.createElement('div');chapter.className='s-chapter';chapter.innerHTML=`📖${highlightMatch(node.chapter,matchField==='chapter'?q:'')}`;
+    const chapter=document.createElement('div');chapter.className='s-chapter';chapter.appendChild(createIcon('chapter'));const chapterText=document.createElement('span');chapterText.innerHTML=highlightMatch(node.chapter,matchField==='chapter'?q:'');chapter.appendChild(chapterText);
     item.appendChild(title);item.appendChild(chapter);
     if(node.description&&matchField==='description'){const desc=document.createElement('div');desc.className='s-desc';desc.innerHTML=highlightMatch(node.description,q);item.appendChild(desc);}
     // Совпадение в требованиях блока или в полях связи — сниппет с пометкой
     if(matchText&&(matchField==='requirement'||matchField==='connLabel'||matchField==='connReq'||matchField==='connEff')){
       const snip=document.createElement('div');snip.className='s-desc';
-      const icon=matchField==='requirement'?'📋':matchField==='connLabel'?'↦':matchField==='connReq'?'📋↦':'⚡↦';
-      snip.innerHTML=`${icon} ${highlightMatch(matchText,q)}`;
+      const iconName=matchField==='requirement'||matchField==='connReq'?'requirement':matchField==='connLabel'?'add-connection':'effect';
+      snip.appendChild(createIcon(iconName));const snipText=document.createElement('span');snipText.innerHTML=highlightMatch(matchText,q);snip.appendChild(snipText);
       item.appendChild(snip);}
     const visibleAchs=(node.achievements||[]).filter(a=>a.text);
     if(visibleAchs.length){
       const ach=document.createElement('div');ach.className='s-ach';
-      const labels=visibleAchs.map(a=>{
-        const txt=highlightMatch(a.text,matchField==='achievement'?q:'');
-        return a.imgUrl?`🖼️${txt}`:`🏆${txt}`;}).join('; ');
-      ach.innerHTML=labels;
+      visibleAchs.forEach((a,index)=>{if(index){const sep=document.createElement('span');sep.textContent='; ';ach.appendChild(sep);}ach.appendChild(createIcon('achievement'));const txt=document.createElement('span');txt.innerHTML=highlightMatch(a.text,matchField==='achievement'?q:'');ach.appendChild(txt);});
       item.appendChild(ach);}
     // Совпадение в описании/how-to достижения (не в его тексте) — тоже показать
     if(matchText&&matchField==='achievement'&&!visibleAchs.some(a=>a.text&&a.text.toLowerCase().includes(q))){
       const ach2=document.createElement('div');ach2.className='s-ach';
-      ach2.innerHTML=`🏆 ${highlightMatch(matchText,q)}`;
+      ach2.appendChild(createIcon('achievement'));const ach2Text=document.createElement('span');ach2Text.innerHTML=highlightMatch(matchText,q);ach2.appendChild(ach2Text);
       item.appendChild(ach2);}
     item.onclick=()=>{
       navigateToNode(node);
@@ -90,16 +88,65 @@ export function navigateToNode(node){
   const rect=canvas.getBoundingClientRect();
   S.canvasOffsetX=(rect.width/2)-(node.x+node.width/2)*S.scale;
   S.canvasOffsetY=(rect.height/2)-(node.y+node.height/2)*S.scale;
-  updateTransform();showPathVariants(node.id);}
+  updateTransform();showPathVariants(node.id);if(S.fx.syncToolbarState)S.fx.syncToolbarState();}
 export function performSearch(){
   const q=$('search-input').value.trim().toLowerCase();if(!q)return;
   const m=getSearchMatches(q)[0];
   if(m){navigateToNode(m.node);if(m.conn)editConnection(m.conn);}
   else alert('Блок не найден!');}
+const SEARCH_INLINE_PREFERRED=220;
+const SEARCH_INLINE_MIN=150;
+const SEARCH_INLINE_MARGIN=6;
+const SEARCH_INLINE_SAFE=10;
+
+function configureSearchPlacement(){
+  const inp=$('search-input'),box=inp?.closest('.search-box'),group=box?.closest('.toolbar-group-end'),toolbar=group?.closest('.toolbar');
+  if(!inp||!box||!group||!toolbar)return 'popover';
+  const gr=group.getBoundingClientRect(),tr=toolbar.getBoundingClientRect(),ir=inp.getBoundingClientRect();
+  const currentExtra=box.dataset.searchPlacement==='inline'&&!inp.classList.contains('hidden')?ir.width+SEARCH_INLINE_MARGIN:0;
+  const closedLeft=gr.left+currentExtra;
+  let previousRight=tr.left+8;
+  for(const peer of toolbar.querySelectorAll('.toolbar-group')){
+    if(peer===group)continue;
+    const r=peer.getBoundingClientRect();
+    if(Math.abs(r.top-gr.top)<=3&&r.right<=closedLeft+1)previousRight=Math.max(previousRight,r.right);
+  }
+  const room=Math.floor(closedLeft-previousRight-SEARCH_INLINE_MARGIN-SEARCH_INLINE_SAFE);
+  const inline=room>=SEARCH_INLINE_MIN;
+  const width=Math.max(SEARCH_INLINE_MIN,Math.min(SEARCH_INLINE_PREFERRED,room));
+  box.classList.toggle('search-popover',!inline);
+  box.dataset.searchPlacement=inline?'inline':'popover';
+  box.style.setProperty('--search-inline-width',`${width}px`);
+  return box.dataset.searchPlacement;
+}
+
+export function setSearchOpen(open,{focus=false}={}){
+  const inp=$('search-input'),btn=$('search-toggle');if(!inp||!btn)return;
+  if(open){
+    configureSearchPlacement();
+    // Commit the collapsed width before removing .hidden. Without this style
+    // boundary Chrome can coalesce both states into one frame, so the flex row
+    // jumps directly to the final width and the Search button does not animate.
+    void inp.offsetWidth;
+    inp.classList.remove('hidden');
+    if(focus)requestAnimationFrame(()=>inp.focus({preventScroll:true}));
+  }else{
+    inp.classList.add('hidden');
+    $('search-suggestions').style.display='none';
+  }
+  btn.setAttribute('aria-expanded',String(!!open));
+  if(S.fx.syncToolbarState)S.fx.syncToolbarState();}
+S.fx.setSearchOpen=setSearchOpen;
 $('search-toggle').onclick=()=>{
-  const inp=$('search-input');
-  if(inp.classList.contains('hidden')){inp.classList.remove('hidden');inp.focus();}
-  else{inp.classList.add('hidden');$('search-suggestions').style.display='none';}};
+  const open=$('search-input').classList.contains('hidden');
+  if(open)S.fx.setSettingsHubOpen?.(false);
+  setSearchOpen(open,{focus:open});};
 $('search-input').addEventListener('input',showSearchSuggestions);
-$('search-input').addEventListener('keydown',e=>{if(e.key==='Enter'){performSearch();$('search-suggestions').style.display='none';}if(e.key==='Escape'){$('search-input').classList.add('hidden');$('search-suggestions').style.display='none';}});
+$('search-input').addEventListener('keydown',e=>{if(e.key==='Enter'){performSearch();$('search-suggestions').style.display='none';}if(e.key==='Escape'){setSearchOpen(false);$('search-toggle').focus();}});
 document.addEventListener('click',e=>{if(!e.target.closest('.search-box'))$('search-suggestions').style.display='none';});
+let searchResizeRaf=0;
+window.addEventListener('resize',()=>{
+  if($('search-input')?.classList.contains('hidden'))return;
+  cancelAnimationFrame(searchResizeRaf);
+  searchResizeRaf=requestAnimationFrame(()=>configureSearchPlacement());
+},{passive:true});

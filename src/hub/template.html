@@ -3,21 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#0B1024">
 <title>Инструменты</title>
 <style><!--HUB_CSS--></style>
 </head>
-<body class="hub-body">
+<body class="tool-body hub-body">
+<!--ICON_SPRITE-->
 <main class="hub">
   <header class="hub-header">
+    <div class="hub-kicker"><!--ICON:graph--><span>Visual Decision Graph Editor</span></div>
     <h1 class="hub-title">Инструменты</h1>
-    <p class="hub-subtitle">Коллекция одностраничных инструментов. Каждый работает офлайн и хранит данные в обычных файлах.</p>
+    <p class="hub-subtitle">Автономные рабочие инструменты в одной визуальной системе. Проекты остаются обычными локальными файлами.</p>
   </header>
-  <section id="hub-tools" class="hub-cards"></section>
-  <section class="hub-open-row">
-    <button id="hub-open" class="hub-open-btn">📂 Открыть файл проекта</button>
-    <p class="hub-open-hint">Хаб сам определит, каким инструментом открыть файл.</p>
-    <div id="hub-error" class="hub-error" style="display:none"></div>
+  <section id="hub-tools" class="hub-cards" aria-label="Доступные инструменты"></section>
+  <section class="hub-open-row" aria-labelledby="hub-open-title">
+    <div class="hub-open-copy">
+      <h2 id="hub-open-title">Открыть существующий проект</h2>
+      <p class="hub-open-hint">Хаб определит формат и передаст файл нужному инструменту.</p>
+    </div>
+    <button id="hub-open" class="tool-button tool-button--primary"><!--ICON:file-open--><span class="ui-label">Открыть файл проекта</span></button>
+    <div id="hub-error" class="hub-error" role="alert" style="display:none"></div>
   </section>
 </main>
 <script><!--HUB_JS--></script>

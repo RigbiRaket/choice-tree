@@ -1,15 +1,16 @@
-﻿// src/ui/nodeops.js — операции над блоками: создать/связать/удалить/копировать (этап 1.3)
+// src/ui/nodeops.js — операции над блоками: создать/связать/удалить/копировать (этап 1.3)
 import {S} from '../state.js';
 import {showConfirm,showDialog} from '../core/ui.js';
 import {t} from '../i18n/ru.js';
 import {Node,Connection} from '../model/entities.js';
-import {getNode,getInConns,getOutConns} from '../model/livegraph.js';
+import {getNode,getInConns,getOutConns,getInConnsOrdered,getOutConnsOrdered} from '../model/livegraph.js';
 import {generateId} from '../render/layout.js';
 import {emitModelChange} from '../model/events.js';
-import {nodeEditor,connEditor} from './dom.js';
-import {commitHistory} from './history.js';
+import {nodeEditor,connEditor,updateTransform} from './dom.js';
+import {commitHistory,flushPendingSaves} from './history.js';
 import {clearHighlight} from './pathpanel.js';
 import {editNode,editConnection,positionConnEditor,updateConnNav} from './editors.js';
+import {setInspectorIntent,requestPanelLayout} from './panellayout.js';
 
 export function createChildNode(parent){
   const nd=new Node(generateId(),parent.x+500,parent.y,'0',parent.chapter);
@@ -19,32 +20,99 @@ export function createChildNode(parent){
   S.selectedNodeId=nd.id;S.activePathHash=null;
   emitModelChange();editNode(nd);editConnection(conn);positionConnEditor();
   commitHistory('Создать блок');}
-// Вклинивание блока (Проблемы9 задача 2.1): Ctrl+Tab / Ctrl+Shift+Tab.
-// insertNodeAfter: node → nd → (бывшие tree-дети node) — исходящие tree-связи
-// перевешиваются на новый блок, затем создаётся связь node → nd.
+
+// Задача 11.3: новый чистый вариант к уже существующей связи.
+// Alt+3 без стрелки работает только для явно выбранной связи. Если выбран
+// блок, направление задаётся Alt+3+←/→: первая видимая входящая/исходящая связь.
+function parallelBaseFromContext(direction=null){
+  if(direction==='left'){
+    if(S.selectedNodeId===null)return null;
+    const incoming=getInConnsOrdered(S.selectedNodeId);
+    if(!incoming.length){alert(t('parallelConnectionNoIncoming'));return null;}
+    return incoming[0];
+  }
+  if(direction==='right'){
+    if(S.selectedNodeId===null)return null;
+    const outgoing=getOutConnsOrdered(S.selectedNodeId);
+    if(!outgoing.length){alert(t('parallelConnectionNoOutgoing'));return null;}
+    return outgoing[0];
+  }
+  if(S._lastForceConnId===null||S._lastForceConnId===undefined)return null;
+  const selected=S.connections.find(c=>String(c.id)===String(S._lastForceConnId));
+  if(!selected||S.selectedNodeId===null||String(selected.to)!==String(S.selectedNodeId))return null;
+  return selected;
+}
+function pairScreenAnchor(conn){
+  const from=getNode(conn.from),to=getNode(conn.to);
+  if(!from||!to)return null;
+  const worldX=((from.x+from.width/2)+(to.x+to.width/2))/2;
+  const worldY=((from.y+from.height/2)+(to.y+to.height/2))/2;
+  return {screenX:S.canvasOffsetX+worldX*S.scale,screenY:S.canvasOffsetY+worldY*S.scale};
+}
+function restorePairScreenAnchor(conn,anchor){
+  if(!anchor)return;
+  const from=getNode(conn.from),to=getNode(conn.to);
+  if(!from||!to)return;
+  const worldX=((from.x+from.width/2)+(to.x+to.width/2))/2;
+  const worldY=((from.y+from.height/2)+(to.y+to.height/2))/2;
+  S.canvasOffsetX=anchor.screenX-worldX*S.scale;
+  S.canvasOffsetY=anchor.screenY-worldY*S.scale;
+  updateTransform();
+}
+export function createParallelConnectionFromContext(direction=null){
+  flushPendingSaves();
+  const base=parallelBaseFromContext(direction);
+  if(!base)return null;
+  const from=base.from,to=base.to;
+  const anchor=pairScreenAnchor(base);
+  const beforeTarget=getInConnsOrdered(to);
+  const lastPair=beforeTarget.reduce((last,c,i)=>c.from===from&&c.to===to?i:last,-1);
+  const insertAt=lastPair>=0?lastPair+1:beforeTarget.length;
+  // Фиксируем текущий видимый порядок целевого блока и освобождаем место для
+  // нового варианта. Это делает order однозначным даже после случайных мутаций массива.
+  beforeTarget.forEach((c,i)=>{c.order=i>=insertAt?i+1:i;});
+  const conn=new Connection(from,to);
+  conn.description='';conn.requirements=[];conn.consequences=[];conn.isCustomLink=false;conn.showStats=false;conn.order=insertAt;
+  S.connections.push(conn);
+  S.selectedNodeId=to;S.activePathHash=null;S._lastForceConnId=conn.id;
+  emitModelChange();
+  // autoLayout вправе переставить дерево из-за увеличившейся стопки вариантов,
+  // но та же пара связей остаётся под тем же экранным местом — без «прыжка» холста.
+  restorePairScreenAnchor(conn,anchor);
+  const target=getNode(to);if(target)editNode(target);
+  const incoming=getInConnsOrdered(to);S._currentConnIdx=Math.max(0,incoming.findIndex(c=>c.id===conn.id));
+  S._suppressNavReset=true;editConnection(conn);S._suppressNavReset=false;
+  updateConnNav();positionConnEditor();
+  commitHistory(t('parallelConnectionHistory'));
+  return conn;
+}
+// Вклинивание блока: Ctrl+Shift+E / Ctrl+Shift+Q.
+// Все существующие связи сохраняют id, порядок и содержимое; меняется только
+// их ближайший конец. Это важно и для параллельных, и для custom-связей:
+// достижения с pathIds продолжают ссылаться на те же id.
 export function insertNodeAfter(node){
   const nd=new Node(generateId(),node.x+500,node.y,'0',node.chapter);
   S.nodes.push(nd);
-  const out=getOutConns(node.id).filter(c=>!c.isCustomLink);
+  const out=getOutConns(node.id).slice();
   out.forEach(c=>{c.from=nd.id;});
   const conn=new Connection(node.id,nd.id);
   S.connections.push(conn);
   S.selectedNodeId=nd.id;S.activePathHash=null;
   emitModelChange();editNode(nd);editConnection(conn);positionConnEditor();
   commitHistory('Вклинить блок');}
-// insertNodeBefore: parent → nd → node — входящая tree-связь перевешивается
-// на новый блок, затем создаётся связь nd → node. У корня входящей нет — выход.
+// insertNodeBefore: все входящие связи → nd, затем nd → node. У корня
+// входящих связей нет — операция ничего не меняет.
 export function insertNodeBefore(node){
-  const parentConn=getInConns(node.id).find(c=>!c.isCustomLink);
-  if(!parentConn)return;
-  const parent=getNode(parentConn.from);
+  const incoming=getInConns(node.id).slice();
+  if(!incoming.length)return;
+  const parent=getNode(incoming[0].from);
   const nd=new Node(generateId(),parent?(parent.x+node.x)/2:node.x-500,node.y,'0',node.chapter);
   S.nodes.push(nd);
-  parentConn.to=nd.id;
+  incoming.forEach(c=>{c.to=nd.id;});
   const conn=new Connection(nd.id,node.id);
   S.connections.push(conn);
   S.selectedNodeId=nd.id;S.activePathHash=null;
-  emitModelChange();editNode(nd);editConnection(parentConn);positionConnEditor();
+  emitModelChange();editNode(nd);editConnection(incoming[0]);positionConnEditor();
   commitHistory('Вклинить блок');}
 export function connectById(node){
   const tid=prompt(t('enterBlockId'));if(!tid)return;
@@ -78,7 +146,8 @@ export function doDeleteNode(node,cascade){
   S.nodes=S.nodes.filter(n=>!removeIds.has(n.id));
   S.connections=S.connections.filter(c=>!removeIds.has(c.from)&&!removeIds.has(c.to));
   clearHighlight();nodeEditor.style.display='none';connEditor.style.display='none';
-  S.currentEditingNode=null;S.currentEditingConn=null;S.selectedNodeId=null;
+  setInspectorIntent('node-editor',false,{request:false});setInspectorIntent('conn-editor',false,{request:false});
+  S.currentEditingNode=null;S.currentEditingConn=null;S.selectedNodeId=null;requestPanelLayout('delete-node-inspectors');
   emitModelChange();
   commitHistory(cascade?'Каскадное удаление':'Удалить блок');}
 export function showCascadeDialog(node,desc){
@@ -110,6 +179,7 @@ export function cutNode(){
   S.connections=S.connections.filter(c=>c.from!==n.id&&c.to!==n.id);
   S.selectedNodeId=null;
   clearHighlight();nodeEditor.style.display='none';connEditor.style.display='none';
+  setInspectorIntent('node-editor',false,{request:false});setInspectorIntent('conn-editor',false,{request:false});requestPanelLayout('cut-node-inspectors');
   emitModelChange();
   commitHistory('Вырезать блок');}
 export function pasteNode(){

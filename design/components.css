@@ -1,3 +1,18 @@
+
+/* Phase 2 — shared inline SVG icon language. Geometry lives in src/ui/icons.js. */
+.ui-icon{display:inline-block;width:18px;height:18px;flex:0 0 auto;vertical-align:middle;color:currentColor;overflow:visible;pointer-events:none}
+.icon-only{line-height:0}
+.icon-only>.ui-icon{width:18px;height:18px}
+.toolbar-icon-btn>.ui-icon,.toolbar .dropdown-btn>.ui-icon{width:20px;height:20px}
+.dropdown-btn{display:inline-flex;align-items:center;gap:8px}
+.dropdown-btn>.ui-label{min-width:0}
+.dropdown-chevron{display:inline-flex;align-items:center;margin-left:1px}
+.dropdown-chevron>.ui-icon{width:14px;height:14px}
+.dropdown-menu button{display:flex!important;align-items:center;gap:9px}
+.dropdown-menu button>.ui-icon{width:16px;height:16px}
+.panel-title-with-icon,.group-title-with-icon{display:inline-flex;align-items:center;gap:7px}
+.panel-title-with-icon>.ui-icon,.group-title-with-icon>.ui-icon{width:18px;height:18px}
+.tag-close-icon{width:14px!important;height:14px!important;margin-left:4px}
 /* design/components.css — общие компоненты инструментов сайта (этап 4.3).
    Подключается после tokens.css, до стилей конкретного инструмента.
    Правила перенесены из style.css дерева решений 1:1; цвета — токены
@@ -8,14 +23,17 @@
 .dropdown-btn{padding:9px 14px;background:var(--ds-accent);color:#fff;border:none;border-radius:var(--ds-radius-md);cursor:pointer;font-weight:600;font-size:13px;transition:background .15s;white-space:nowrap}
 .dropdown-btn:hover,.dropdown:hover .dropdown-btn{background:var(--ds-accent-strong)}
 .dropdown-menu{display:none;position:absolute;top:calc(100% - 2px);left:0;background:#fff;border:1px solid #ddd;border-radius:var(--ds-radius-lg);min-width:180px;z-index:2000;box-shadow:0 4px 16px rgba(0,0,0,.15);overflow:hidden;padding-top:10px;margin-top:0}
-.dropdown:hover .dropdown-menu{display:block}
+.dropdown[data-open="true"]>.dropdown-menu{display:block}
 .dropdown-menu::before{content:'';position:absolute;top:-8px;left:0;right:0;height:8px;background:transparent}
-.dropdown-menu button{display:block;width:100%;padding:10px 16px;border:none;background:none;cursor:pointer;font-size:13px;text-align:left;color:#333;transition:background .12s;font-weight:500;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+.dropdown-menu button{display:block;width:100%;padding:10px 16px;border:none;background:none;cursor:pointer;font-size:13px;text-align:left;color:#333;transition:background .12s;font-weight:500;font-family:var(--ds-font-ui),sans-serif}
 .dropdown-menu button:hover{background:#f0f4f8}
 .dropdown-menu .sep{height:1px;background:var(--ds-gray-200);margin:4px 0}
 body.dark-theme .dropdown-menu{background:var(--ds-gray-800);border-color:var(--ds-gray-700)}
 body.dark-theme .dropdown-menu button{color:var(--ds-gray-100)}
 body.dark-theme .dropdown-menu button:hover{background:var(--ds-gray-700)}
+
+/* Единый квадратный размер цветных кнопок-иконок тулбара. */
+.toolbar-icon-btn{width:var(--ds-toolbar-icon-size);height:var(--ds-toolbar-icon-size);min-width:var(--ds-toolbar-icon-size);padding:0!important;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:0 0 var(--ds-toolbar-icon-size);line-height:1}
 
 /* Кнопка-иконка без фона (тулбар) */
 .tool-btn-nobg{background:none!important;border:none!important;box-shadow:none!important;padding:8px 10px;font-size:18px;line-height:1;cursor:pointer;border-radius:var(--ds-radius-md);color:inherit;opacity:.85;transition:opacity .15s,background .15s}
@@ -56,3 +74,152 @@ body.dark-theme .cp-hex{background:var(--ds-gray-700);color:var(--ds-gray-100);b
 .cp-swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .cp-swatch-mini{height:20px;border:1px solid rgba(0,0,0,.15);border-radius:5px;cursor:pointer;padding:0}
 body.dark-theme .cp-swatch-mini{border-color:rgba(255,255,255,.2)}
+
+
+/* Задача 8.3: размеры input не меняем. В tree-инструменте системные
+   Chromium-стрелки заменяются компактным интегрированным stepper из style.css +
+   src/ui/numbersteppers.js; сам input остаётся type=number. */
+
+/* Задача 8.4: компактные scrollbars только внутри компонентов приложения.
+   Основной viewport html/body сюда не входит. Firefox получает scrollbar-width /
+   scrollbar-color, Chromium/WebKit — эквивалентные pseudo-elements. */
+:where(
+  .editor-panel,.palette-panel,.other-settings-panel,.diagnostics-panel,.walkthrough-panel,
+  .help-menu,.search-suggestions,.dropdown-menu,.panel-scroll-body,.modal-dialog-body,
+  .settings-schema-scroll,.pick-eff-list,.pv-search-drop,.pl-dd-drop,.favorite-list,
+  .ed-ach-path-drop,#path-variants-list,#history-list,textarea
+){
+  scrollbar-width:thin;
+  scrollbar-color:var(--ds-scrollbar-thumb) var(--ds-scrollbar-track);
+}
+:where(
+  .editor-panel,.palette-panel,.other-settings-panel,.diagnostics-panel,.walkthrough-panel,
+  .help-menu,.search-suggestions,.dropdown-menu,.panel-scroll-body,.modal-dialog-body,
+  .settings-schema-scroll,.pick-eff-list,.pv-search-drop,.pl-dd-drop,.favorite-list,
+  .ed-ach-path-drop,#path-variants-list,#history-list,textarea
+)::-webkit-scrollbar{width:var(--ds-scrollbar-size);height:var(--ds-scrollbar-size)}
+:where(
+  .editor-panel,.palette-panel,.other-settings-panel,.diagnostics-panel,.walkthrough-panel,
+  .help-menu,.search-suggestions,.dropdown-menu,.panel-scroll-body,.modal-dialog-body,
+  .settings-schema-scroll,.pick-eff-list,.pv-search-drop,.pl-dd-drop,.favorite-list,
+  .ed-ach-path-drop,#path-variants-list,#history-list,textarea
+)::-webkit-scrollbar-track{background:var(--ds-scrollbar-track);border-radius:999px}
+:where(
+  .editor-panel,.palette-panel,.other-settings-panel,.diagnostics-panel,.walkthrough-panel,
+  .help-menu,.search-suggestions,.dropdown-menu,.panel-scroll-body,.modal-dialog-body,
+  .settings-schema-scroll,.pick-eff-list,.pv-search-drop,.pl-dd-drop,.favorite-list,
+  .ed-ach-path-drop,#path-variants-list,#history-list,textarea
+)::-webkit-scrollbar-thumb{
+  min-width:28px;min-height:28px;
+  border:2px solid transparent;
+  border-radius:999px;
+  background:var(--ds-scrollbar-thumb);
+  background-clip:padding-box;
+}
+:where(
+  .editor-panel,.palette-panel,.other-settings-panel,.diagnostics-panel,.walkthrough-panel,
+  .help-menu,.search-suggestions,.dropdown-menu,.panel-scroll-body,.modal-dialog-body,
+  .settings-schema-scroll,.pick-eff-list,.pv-search-drop,.pl-dd-drop,.favorite-list,
+  .ed-ach-path-drop,#path-variants-list,#history-list,textarea
+)::-webkit-scrollbar-thumb:hover{background:var(--ds-scrollbar-thumb-hover);background-clip:padding-box}
+body.dark-theme{
+  --ds-scrollbar-track:rgba(10,14,32,.42);
+  --ds-scrollbar-thumb:#6b74a0;
+  --ds-scrollbar-thumb-hover:#9aa3c7;
+}
+@media (forced-colors:active){
+  :where(
+    .editor-panel,.palette-panel,.other-settings-panel,.diagnostics-panel,.walkthrough-panel,
+    .help-menu,.search-suggestions,.dropdown-menu,.panel-scroll-body,.modal-dialog-body,
+    .settings-schema-scroll,.pick-eff-list,.pv-search-drop,.pl-dd-drop,.favorite-list,
+    .ed-ach-path-drop,#path-variants-list,#history-list,textarea
+  ){scrollbar-width:auto;scrollbar-color:auto;forced-color-adjust:auto}
+  input[type="number"]{forced-color-adjust:auto}
+}
+
+/* ============================================================
+   Phase 3 — Controls + PanelFrame
+   Shared physical language only. Panel placement/docking stays untouched.
+   ============================================================ */
+.panel-frame{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--color-surface-2);color:var(--color-text-primary);border:1px solid var(--color-border-subtle);border-radius:var(--radius-panel);box-shadow:var(--shadow-surface-2)}
+.editor-panel.panel-frame,.settings-editor-panel.panel-frame,.palette-panel.panel-frame,.other-settings-panel.panel-frame,.diagnostics-panel.panel-frame,.walkthrough-panel.panel-frame,.history-panel.panel-frame{padding:0;overflow:hidden}
+.panel-frame-header,.panel-head.panel-frame-header,.history-head.panel-frame-header{position:relative;top:auto;z-index:1;display:flex;flex:0 0 var(--panel-header-height);min-height:var(--panel-header-height);align-items:center;justify-content:space-between;gap:var(--space-4);margin:0;padding:0 14px;border-bottom:1px solid var(--color-border-subtle);background:var(--color-surface-2);color:var(--color-text-primary);box-sizing:border-box}
+.palette-panel.panel-frame .panel-frame-header,.other-settings-panel.panel-frame .panel-frame-header,.diagnostics-panel.panel-frame .panel-frame-header,.walkthrough-panel.panel-frame .panel-frame-header,.history-panel.panel-frame .panel-frame-header{background:var(--color-surface-1)}
+.panel-frame-title,.panel-frame-header h3,.panel-frame-header>span:first-child{min-width:0;margin:0;font:var(--weight-heading) var(--text-panel-title)/var(--line-title) var(--font-ui);color:var(--color-text-primary)}
+.panel-frame-meta{margin-left:var(--space-2);font:var(--weight-medium) var(--text-sm)/var(--line-sm) var(--font-mono);color:var(--color-text-muted)}
+.panel-frame-body,.editor-panel-fixed-actions .panel-frame-body,.settings-editor-panel .settings-editor-body{flex:1 1 auto;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:var(--panel-padding)}
+.settings-editor-panel .settings-editor-body{display:flex;flex-direction:column;overflow:hidden}
+.settings-editor-panel .settings-editor-body>.settings-schema-scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.panel-frame-actions,.editor-panel-actions.panel-frame-actions,.settings-editor-actions.panel-frame-actions{display:flex;flex:0 0 auto;min-height:52px;align-items:center;justify-content:flex-end;gap:var(--space-4);margin:0;padding:var(--fixed-actions-padding-y) var(--fixed-actions-padding-x);border-top:1px solid var(--color-border-subtle);background:var(--color-surface-2);box-shadow:none}
+.panel-frame-actions .ui-destructive,.panel-frame-actions .ui-button--danger{margin-right:auto}
+
+/* Controls */
+.ui-button,.ui-icon-button{font-family:var(--font-ui);font-size:var(--text-label);line-height:var(--line-sm);font-weight:var(--weight-semibold);color:var(--color-text-primary);border:1px solid var(--color-border-default);border-radius:var(--radius-control);background:var(--color-surface-3);cursor:pointer;transition:background var(--motion-hover) var(--ease-standard),border-color var(--motion-hover) var(--ease-standard),color var(--motion-hover) var(--ease-standard),box-shadow var(--motion-hover) var(--ease-standard),transform var(--motion-press) var(--ease-standard)}
+.ui-button{min-height:var(--control-h);padding:0 var(--space-5);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-3);text-align:center}
+.ui-icon-button{width:var(--icon-button);height:var(--icon-button);min-width:var(--icon-button);padding:0;display:inline-grid;place-items:center}
+.ui-button:hover:not(:disabled),.ui-icon-button:hover:not(:disabled){background:var(--color-surface-4);border-color:var(--color-border-strong);box-shadow:var(--shadow-surface-1)}
+.ui-button:active:not(:disabled),.ui-icon-button:active:not(:disabled){transform:translateY(1px) scale(.985);box-shadow:none}
+.ui-button:disabled,.ui-icon-button:disabled{opacity:.45;cursor:default;transform:none}
+.ui-button--primary,.panel-frame .btn-save{background:var(--color-cobalt-solid);border-color:var(--color-cobalt-solid);color:#F4F1EB}
+.ui-button--primary:hover:not(:disabled),.panel-frame .btn-save:hover:not(:disabled){background:var(--color-cobalt);border-color:var(--color-cobalt)}
+.ui-button--danger,.panel-frame .btn-danger{background:transparent;border-color:transparent;color:var(--color-text-secondary)}
+.ui-button--danger:hover:not(:disabled),.panel-frame .btn-danger:hover:not(:disabled){background:color-mix(in srgb,var(--color-danger) 12%,transparent);border-color:color-mix(in srgb,var(--color-danger) 42%,transparent);color:var(--color-danger)}
+.ui-button--danger-solid{background:var(--color-oxblood);border-color:var(--color-oxblood);color:#F4F1EB}
+.ui-button--ghost{background:transparent;border-color:transparent;color:var(--color-text-secondary)}
+.ui-button--ghost:hover:not(:disabled){background:var(--color-surface-3);border-color:transparent;color:var(--color-text-primary)}
+
+.ui-input,.ui-select,.ui-textarea,.panel-frame input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),.panel-frame select,.panel-frame textarea{width:100%;min-width:0;min-height:var(--control-h);padding:0 10px;box-sizing:border-box;border:1px solid var(--color-border-default);border-radius:var(--radius-control);background:var(--color-surface-2);color:var(--color-text-primary);font:var(--weight-regular) var(--text-ui)/var(--line-ui) var(--font-ui);outline:none;transition:border-color var(--motion-hover) var(--ease-standard),background var(--motion-hover) var(--ease-standard),box-shadow var(--motion-focus) var(--ease-standard)}
+.ui-textarea,.panel-frame textarea{min-height:72px;padding-top:8px;padding-bottom:8px;resize:vertical}
+.ui-input:hover:not(:disabled),.ui-select:hover:not(:disabled),.ui-textarea:hover:not(:disabled),.panel-frame input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):hover:not(:disabled),.panel-frame select:hover:not(:disabled),.panel-frame textarea:hover:not(:disabled){border-color:var(--color-border-strong)}
+.ui-select,.panel-frame select{appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23929AB8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:16px 16px}
+:root[data-theme="light"] .ui-select,:root[data-theme="light"] .panel-frame select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2366708D' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+.ui-check,.panel-frame input[type="checkbox"],.panel-frame input[type="radio"]{width:var(--checkbox-size);height:var(--checkbox-size);min-width:var(--checkbox-size);margin:0;accent-color:var(--color-cobalt);cursor:pointer}
+.ui-check:disabled,.panel-frame input[type="checkbox"]:disabled,.panel-frame input[type="radio"]:disabled{opacity:.45;cursor:default}
+
+/* Keyboard focus is a separate acid channel; mouse focus does not get the ring. */
+.ui-button:focus-visible,.ui-icon-button:focus-visible,.ui-input:focus-visible,.ui-select:focus-visible,.ui-textarea:focus-visible,.ui-check:focus-visible,.panel-frame button:focus-visible,.panel-frame input:focus-visible,.panel-frame select:focus-visible,.panel-frame textarea:focus-visible,.dropdown-menu button:focus-visible{outline:2px solid var(--color-acid-rim);outline-offset:2px;box-shadow:0 0 0 2px var(--color-canvas)}
+.ui-input:focus-visible,.ui-select:focus-visible,.ui-textarea:focus-visible,.panel-frame input:not([type="checkbox"]):not([type="radio"]):focus-visible,.panel-frame select:focus-visible,.panel-frame textarea:focus-visible{border-color:var(--color-cobalt)}
+
+/* Menus / dropdowns — click and keyboard controlled by src/ui/primitives.js. */
+.dropdown:not([data-open="true"])>.dropdown-menu{display:none}
+.dropdown[data-open="true"]>.dropdown-menu{display:block;animation:ui-menu-open 140ms var(--ease-out) both}
+@keyframes ui-menu-open{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:translateY(0)}}
+.dropdown-menu{min-width:200px;max-width:320px;padding:6px;background:var(--color-surface-3);border:1px solid var(--color-border-default);border-radius:var(--radius-card);box-shadow:var(--shadow-surface-3);overflow:auto}
+.dropdown-menu button,.dropdown-menu .ui-button{width:100%;min-height:32px;padding:0 9px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--color-text-primary);font:var(--weight-medium) var(--text-label)/var(--line-ui) var(--font-ui);text-align:left;justify-content:flex-start}
+.dropdown-menu button:hover,.dropdown-menu .ui-button:hover{background:var(--color-surface-4)}
+.dropdown-menu .sep{height:1px;margin:6px 4px;background:var(--color-border-subtle)}
+.dropdown-menu .menu-danger{color:var(--color-danger)}
+.dropdown-menu .menu-danger:hover{background:color-mix(in srgb,var(--color-danger) 12%,transparent)}
+
+/* Modal primitive */
+.modal-overlay{position:fixed;inset:0;z-index:var(--z-dialog-backdrop);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;overflow:hidden;background:rgba(4,8,20,.58);backdrop-filter:blur(2px)}
+.modal-dialog{z-index:var(--z-dialog);display:flex;flex-direction:column;width:min(520px,100%);max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:hidden;border:1px solid var(--color-border-default);border-radius:var(--radius-dialog);background:var(--color-surface-2);color:var(--color-text-primary);box-shadow:var(--shadow-surface-4);font-family:var(--font-ui)}
+.modal-overlay{animation:ui-modal-backdrop-in var(--motion-popover) var(--ease-standard) both}
+.modal-dialog{animation:ui-modal-dialog-in var(--motion-panel) var(--ease-emphasized) both}
+@keyframes ui-modal-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes ui-modal-dialog-in{from{opacity:0;transform:translateY(4px) scale(.995)}to{opacity:1;transform:none}}
+.modal-dialog-header{display:flex;min-height:var(--panel-header-height);align-items:center;justify-content:space-between;gap:var(--space-4);padding:0 14px;border-bottom:1px solid var(--color-border-subtle)}
+.modal-dialog-title{font:var(--weight-heading) var(--text-dialog-title)/var(--line-dialog-title) var(--font-ui)}
+.modal-dialog-body{flex:1 1 auto;min-height:0;overflow:auto;padding:16px;overscroll-behavior:contain;color:var(--color-text-primary)}
+.modal-dialog-message{margin-bottom:14px;color:var(--color-text-secondary);font:var(--weight-regular) var(--text-ui)/var(--line-ui) var(--font-ui);white-space:pre-line}
+.modal-dialog-actions{display:flex;flex:0 0 auto;min-height:52px;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--color-border-subtle);background:var(--color-surface-2)}
+.modal-dialog-actions .ui-button--danger-solid{margin-left:auto}
+
+.node-action-tooltip{position:fixed;z-index:var(--z-tooltip);max-width:min(320px,calc(100vw - 16px));padding:7px 10px;box-sizing:border-box;transition:opacity var(--motion-hover) var(--ease-standard);border:1px solid var(--color-border-default);border-radius:var(--radius-control);background:var(--color-surface-3);color:var(--color-text-primary);box-shadow:var(--shadow-surface-3);font:var(--weight-medium) var(--text-tooltip)/var(--line-sm) var(--font-ui);text-align:center;white-space:normal;overflow-wrap:anywhere;pointer-events:none}
+.node-action-tooltip[hidden]{display:none}
+.node-action-tooltip.is-toolbar-tooltip{z-index:var(--z-toolbar-tooltip)}
+.node-action-tooltip.is-panel-tooltip{z-index:var(--z-panel-tooltip)}
+/* Specificity bridge over legacy per-feature rules; these remain scoped to PanelFrame. */
+.panel-frame .ui-button,.panel-frame .ui-icon-button{border-radius:var(--radius-control)}
+.panel-frame .ui-button--primary,.panel-frame .btn-save{background:var(--color-cobalt-solid);border-color:var(--color-cobalt-solid);color:#F4F1EB}
+.panel-frame .ui-button--danger,.panel-frame .btn-danger{background:transparent;border-color:transparent;color:var(--color-text-secondary)}
+.panel-frame .ui-button--danger:hover:not(:disabled),.panel-frame .btn-danger:hover:not(:disabled){background:color-mix(in srgb,var(--color-danger) 12%,transparent);border-color:color-mix(in srgb,var(--color-danger) 42%,transparent)}
+.panel-frame .panel-frame-header h3{margin:0;font-size:var(--text-panel-title);line-height:var(--line-title);font-weight:var(--weight-heading)}
+.editor-panel.panel-frame .panel-frame-body{padding:var(--panel-padding);overflow:auto}
+.editor-panel.panel-frame .panel-frame-actions,.settings-editor-panel.panel-frame .panel-frame-actions{flex-direction:row}
+
+@media (prefers-reduced-motion: reduce){
+.dropdown[data-open="true"]>.dropdown-menu,.modal-overlay,.modal-dialog{animation:none!important}
+.node-action-tooltip{transition:opacity 1ms linear!important}
+.ui-button:active:not(:disabled),.ui-icon-button:active:not(:disabled){transform:none!important}
+}

@@ -10,6 +10,21 @@
  */
 const REQ_OP_MAP = {'>=':'≥','<=':'≤','=':'=','!=':'≠','>':'>','<':'<'};
 const TEXT_OP_MAP = {'==':'=','=':'=','!=':'≠','≠':'≠'};
+/** Канонический runtime-ключ: varId разделяет одноимённые статы разных глав. */
+export function statKey(ref) {
+  if (ref && ref.varId) return '@' + String(ref.varId);
+  return ref && ref.category && ref.stat ? String(ref.category).trim() + '/' + String(ref.stat).trim() : '';
+}
+/** Человекочитаемый legacy-ключ нужен отображению и старым ссылкам без varId. */
+export function legacyStatKey(ref) {
+  return ref && ref.category && ref.stat ? String(ref.category).trim() + '/' + String(ref.stat).trim() : '';
+}
+/** Пустое числовое значение эффекта вычисляется как 0; некорректное — безопасно как 0. */
+export function effectNumber(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return 0;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
 /**
  * Числовой оператор требования (≥/≤/>/</=/≠). Числовой и текстовый операторы
  * с Проблемы8 хранятся раздельно: `operator` — числовой, `textOp` — текстовый.
@@ -70,12 +85,14 @@ export function getNextStats(cur, consequences, derivedList) {
   let nx = { ...cur };
   (consequences || []).forEach(e => {
     if (e && e.category && e.stat) {
-      const k = `${String(e.category).trim()}/${String(e.stat).trim()}`;
-      let v = typeof e.value === 'number' ? e.value : parseInt(String(e.value || '').replace(/[^\d\-]/g, ''), 10);
-      if (!isNaN(v)) nx[k] = (Number(nx[k]) || 0) + v;
-      // Текстовый эффект — «статус»: последний по пути перезаписывает предыдущий
-      // (симметрично pathfinder.compileEffs — Проблемы7 п.5/6)
-      if (e.text !== undefined && e.text !== null && String(e.text).trim() !== '') nx[k + '_txt'] = String(e.text).trim();
+      const k = statKey(e), legacy = legacyStatKey(e);
+      const keys = legacy && legacy !== k ? [k, legacy] : [k];
+      const v = effectNumber(e.value);
+      keys.forEach(key => {
+        nx[key] = (Number(nx[key]) || 0) + v;
+        // Текстовый эффект — «статус»: последний по пути перезаписывает предыдущий.
+        if (e.text !== undefined && e.text !== null && String(e.text).trim() !== '') nx[key + '_txt'] = String(e.text).trim();
+      });
     }
   });
   // Производные статы (Проблемы9 задача 1): пересчёт после применения эффектов шага
@@ -99,42 +116,47 @@ export function getNextStats(cur, consequences, derivedList) {
  * @returns {CompiledDerived[]}
  */
 export function compileDerived(chapterSettings) {
-  /** @type {Object<string, string>} varId -> "Категория/Имя" */
-  const keyByVarId = {};
-  Object.values(chapterSettings || {}).forEach(cs => {
+  /** @type {Object<string, {key:string,legacyKey:string,chapter:string}>} */
+  const byVarId = {};
+  Object.entries(chapterSettings || {}).forEach(([chapter, cs]) => {
     (cs.categories || []).forEach(cat => {
-      const cn = String(cat.category || '').trim();
-      if (!cn) return;
+      const cn = String(cat.category || '').trim(); if (!cn) return;
       (cat.stats || []).forEach(st => {
         if (st && typeof st === 'object' && st.id && String(st.name || '').trim())
-          keyByVarId[st.id] = cn + '/' + String(st.name).trim();
+          byVarId[st.id] = { key: '@' + st.id, legacyKey: cn + '/' + String(st.name).trim(), chapter };
       });
     });
   });
   /** @type {CompiledDerived[]} */
   const out = [];
-  Object.values(chapterSettings || {}).forEach(cs => {
+  Object.entries(chapterSettings || {}).forEach(([chapter, cs]) => {
     (cs.categories || []).forEach(cat => {
-      const cn = String(cat.category || '').trim();
-      if (!cn) return;
+      const cn = String(cat.category || '').trim(); if (!cn) return;
       (cat.stats || []).forEach(st => {
         if (!st || typeof st !== 'object' || !st.derived) return;
-        const name = String(st.name || '').trim();
-        if (!name) return;
+        const name = String(st.name || '').trim(); if (!name) return;
         const d = /** @type {DerivedSpec} */ (st.derived);
-        const operandKeys = (d.operands || []).map(o => {
-          if (o && o.varId && keyByVarId[o.varId]) return keyByVarId[o.varId];
-          if (o && o.category && o.stat) return String(o.category).trim() + '/' + String(o.stat).trim();
-          return null;
+        const ownLegacyKey=cn + '/' + name;
+        const operandKeys = d.op === 'follow' ? [ownLegacyKey] : (d.operands || []).map(o => {
+          if (o && o.varId && byVarId[o.varId]) return byVarId[o.varId].key;
+          return legacyStatKey(o) || null;
         }).filter(k => k !== null);
         if (!operandKeys.length) return;
-        out.push({ key: cn + '/' + name, op: d.op === 'continue' || d.op === 'sub' || d.op === 'mul' || d.op === 'div' ? d.op : 'sum', operandKeys: /** @type {string[]} */ (operandKeys) });
+        const legacyOp = d.op === 'sub' || d.op === 'mul' || d.op === 'div' ? d.op : 'sum';
+        const operators = d.op === 'continue' || d.op === 'follow' ? [] : operandKeys.slice(1).map((_, i) => d.operators?.[i] || legacyOp);
+        out.push({
+          key: st.id ? '@' + st.id : cn + '/' + name,
+          legacyKey: ownLegacyKey,
+          chapter,
+          op: d.op === 'continue' ? 'continue' : d.op === 'follow' ? 'follow' : 'formula',
+          operators,
+          operandKeys: /** @type {string[]} */ (operandKeys)
+        });
       });
     });
   });
   return out;
 }
-
 /**
  * Пересчитать производные статы в объекте статов (мутирует stats).
  * Список применяется дважды: второй проход стабилизирует цепочки
@@ -152,14 +174,29 @@ export function applyDerivedStats(stats, derivedList) {
       const d = derivedList[i];
       const ks = d.operandKeys;
       let v = Number(stats[ks[0]]) || 0;
-      if (d.op !== 'continue') for (let k = 1; k < ks.length; k++) {
+      if (d.op !== 'continue' && d.op !== 'follow') for (let k = 1; k < ks.length; k++) {
         const o = Number(stats[ks[k]]) || 0;
-        if (d.op === 'sum') v += o;
-        else if (d.op === 'sub') v -= o;
-        else if (d.op === 'mul') v *= o;
+        const op = d.operators?.[k - 1] || 'sum';
+        if (op === 'sum') v += o;
+        else if (op === 'sub') v -= o;
+        else if (op === 'mul') v *= o;
         else v = o === 0 ? 0 : v / o; // деление на 0 → 0, не NaN/Infinity
       }
       stats[d.key] = v;
+      if (d.legacyKey) stats[d.legacyKey] = v;
+      // Продолжение/follow для типа text/both переносит не только число, но и
+      // текстовый статус. Иначе «Софья: Беспощадна» остаётся только у старого
+      // varId и требование следующей главы никогда не выполняется.
+      if (d.op === 'continue' || d.op === 'follow') {
+        const sourceText = stats[ks[0] + '_txt'];
+        if (sourceText !== undefined && sourceText !== null && String(sourceText).trim() !== '') {
+          stats[d.key + '_txt'] = sourceText;
+          if (d.legacyKey) stats[d.legacyKey + '_txt'] = sourceText;
+        } else {
+          delete stats[d.key + '_txt'];
+          if (d.legacyKey && d.legacyKey !== ks[0]) delete stats[d.legacyKey + '_txt'];
+        }
+      }
     }
   }
 }
@@ -182,7 +219,7 @@ export function checkRequirements(reqs, stats) {
   /** @param {Requirement} r */
   const check = r => {
     if (!r || !r.category || !r.stat) return true;
-    const k = `${String(r.category).trim()}/${String(r.stat).trim()}`, cv = Number(stats[k]) || 0;
+    const k = statKey(r), cv = Number(stats[k]) || 0;
     const kt = k + '_txt', ct = String(stats[kt] || '');
     const hasText = r.text !== undefined && r.text !== null && String(r.text).trim() !== '';
     const numOp = reqNumOp(r), txtOp = reqTextOp(r);

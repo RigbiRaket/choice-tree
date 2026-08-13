@@ -3,7 +3,7 @@
 // сборка меняет байты sw.js → браузер видит обновление и перекачивает кэш.
 // Стратегия: stale-while-revalidate для навигаций к tree.html — мгновенный старт из кэша,
 // свежая версия подтягивается фоном и попадёт в кэш к следующему открытию.
-const CACHE = 'decision-tree-2eab4f6e4965';
+const CACHE = 'decision-tree-e88414c20eaf';
 const DOC = './tree.html';
 
 self.addEventListener('install', e => {

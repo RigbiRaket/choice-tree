@@ -10,14 +10,14 @@ export const TOOLS = [
   {
     id: 'decision-tree',
     page: 'tree.html',
-    icon: '🌳',
+    icon: 'graph',
     name: 'Дерево решений',
     description: 'Блоки, связи, требования и эффекты; поиск путей, режим прохождения, экспорт в Mermaid/GraphML/Twine.',
   },
   {
     id: 'kanban',
     page: 'kanban.html',
-    icon: '📋',
+    icon: 'kanban',
     name: 'Канбан',
     description: 'Простая доска задач: колонки, карточки, перетаскивание; undo/redo, автосейв, шаринг ссылкой.',
   },

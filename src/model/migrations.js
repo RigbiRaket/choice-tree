@@ -63,7 +63,40 @@ export const MIGRATIONS = [
   // схемы — старые файлы его просто не имеют, содержательных преобразований нет.
   // Версия поднята, чтобы файлы с формулами не открывались старыми сборками,
   // которые о derived не знают (молча потеряли бы вычисляемость).
+data => ({ ...data }),
+  // v4 → v5: операторы формулы хранятся между операндами, а ссылка операнда
+  // дополнена главой. Старый единый op размножается на все промежутки.
+  data => {
+    const out={...data};
+    const settings=structuredClone(data.settings||data.chapterSettings||{});
+    const chapterByVarId={};
+    Object.entries(settings).forEach(([chapter,cs])=>(cs.categories||[]).forEach(cat=>(cat.stats||[]).forEach(st=>{
+      if(st&&typeof st==='object'&&st.id)chapterByVarId[st.id]=chapter;})));
+    Object.entries(settings).forEach(([chapter,cs])=>(cs.categories||[]).forEach(cat=>(cat.stats||[]).forEach(st=>{
+      if(!st||typeof st!=='object'||!st.derived)return;
+      const d=st.derived,operands=(d.operands||[]).map(o=>({...o,chapter:o.chapter||chapterByVarId[o.varId]||''}));
+      if(d.op==='continue')st.derived={...d,op:'continue',operands};
+      else {const legacy=d.op==='sub'||d.op==='mul'||d.op==='div'?d.op:'sum';st.derived={op:'formula',operators:operands.slice(1).map((_,i)=>d.operators?.[i]||legacy),operands};}
+    })));
+    out.settings=settings;return out;
+  },  // v5 → v6: режим derived.op="follow" («Следовать связям»). Поле необязательное;
+  // существующие ручные/явные настройки не меняются при миграции.
   data => ({ ...data }),
+  // v6 → v7: избранные пути становятся данными проекта. Старые файлы не
+  // содержат поле и получают пустой массив; существующие данные не меняются.
+  data => ({ ...data, favoritePaths: Array.isArray(data.favoritePaths) ? data.favoritePaths : [] }),
+  // v7 → v8: отдельное описание варианта связи. Старые связи получают
+  // безопасную пустую строку; презентационное раскрытие в файл не записывается.
+  data => ({ ...data, connections: (data.connections || []).map(c => ({ ...c, d: String(c.d ?? c.description ?? '') })) }),
+  // v8 → v9: собственные требования достижения и упорядоченная цепочка
+  // ключевых блоков/связей. Старый одиночный pathType/pathId становится
+  // единственным событием, поэтому прежние проекты сохраняют семантику.
+  data => ({ ...data, nodes: (data.nodes || []).map(n => ({ ...n, acs: (n.acs || []).map(a => {
+    const events=Array.isArray(a?.pathEvents)?a.pathEvents:
+      ((a?.pathType==='node'||a?.pathType==='conn')&&a.pathId!==undefined&&a.pathId!==null&&String(a.pathId)!==''?[{type:a.pathType,id:a.pathId}]:[]);
+    return {...a,requirements:Array.isArray(a?.requirements)?a.requirements:[],pathEvents:events,
+      pathType:events.length===1?events[0].type:(events.length?'events':null),pathId:events.length===1?events[0].id:null};
+  }) })) }),
 ];
 
 /**
@@ -72,10 +105,48 @@ export const MIGRATIONS = [
  * @param {number} sourceVersion — версия, в которой data сейчас
  * @returns {any} данные последней версии (всегда клон, даже если миграций не было)
  */
+/**
+ * Восстановить ссылки требований/эффектов на переменные целевой главы.
+ * Нужно и для уже актуальных файлов: до задачи 2 сериализация последствий
+ * теряла varId, а переименование главы могло оставить висячий старый id.
+ * @param {any} data
+ * @returns {any}
+ */
+export function repairVariableRefs(data){
+  const out=structuredClone(data||{}),settings=out.settings||out.chapterSettings||{};
+  /** @type {Object<string,Object<string,string>>} */
+  const byChapter={},globalByKey={};
+  Object.entries(settings).forEach(([chapter,cs])=>{
+    const map=(byChapter[chapter]={});
+    (cs.categories||[]).forEach(cat=>(cat.stats||[]).forEach(st=>{
+      if(st&&typeof st==='object'&&st.id&&st.name){
+        const key=`${String(cat.category||'').trim()}/${String(st.name).trim()}`,id=String(st.id);
+        map[key]=id;(globalByKey[key]||(globalByKey[key]=new Set())).add(id);}}));});
+  const chapterOf={};(out.nodes||[]).forEach(n=>{chapterOf[n.id]=n.c||n.ch||n.chapter||'';});
+  const fix=(list,chapter)=>(list||[]).map(ref=>{
+    if(!ref||!ref.category||!ref.stat)return ref;
+    const key=`${String(ref.category).trim()}/${String(ref.stat).trim()}`,ids=globalByKey[key];
+    // Сначала текущая глава; глобальный id допустим лишь при однозначном совпадении
+    // (важно для эффекта на границе глав, который изменяет показатель прошлой главы).
+    const id=(byChapter[chapter]||{})[key]||(ids&&ids.size===1?[...ids][0]:null);
+    return id&&ref.varId!==id?{...ref,varId:id}:ref;});
+  out.nodes=(out.nodes||[]).map(n=>{
+    const chapter=n.c||n.ch||n.chapter||'',next={...n};
+    if(n.rq!==undefined||n.requirements!==undefined)next.rq=fix(n.rq||n.requirements,chapter);
+    if(Array.isArray(n.acs)||Array.isArray(n.achievements)){
+      const list=n.acs||n.achievements;
+      next.acs=list.map(a=>({...a,requirements:fix(a?.requirements||[],chapter)}));}
+    return next;});
+  out.connections=(out.connections||[]).map(c=>{
+    const chapter=chapterOf[c.t??c.to]||'',next={...c};
+    if(c.rq!==undefined||c.requirements!==undefined)next.rq=fix(c.rq||c.requirements,chapter);
+    if(c.cs!==undefined||c.consequences!==undefined)next.cs=fix(c.cs||c.consequences,chapter);
+    return next;});
+  return out;}
 export function migrateData(data, sourceVersion) {
   let cur = structuredClone(data);
   for (let v = sourceVersion; v - 1 < MIGRATIONS.length; v++) {
     cur = MIGRATIONS[v - 1](cur);
   }
-  return cur;
+  return repairVariableRefs(cur);
 }

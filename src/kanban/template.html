@@ -3,24 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#0B1024">
 <title>Канбан</title>
 <style><!--KB_CSS--></style>
 </head>
-<body class="kb-body">
-<div class="toolbar kb-toolbar">
-  <a class="kb-home" href="index.html" title="Ко всем инструментам">🏠</a>
-  <span class="kb-app-title">📋 Канбан</span>
-  <div class="separator"></div>
-  <button id="kb-save" class="btn-save">💾 Сохранить</button>
-  <button id="kb-save-as">💾 Сохранить как…</button>
-  <button id="kb-open">📂 Открыть</button>
-  <button id="kb-share">🔗 Поделиться</button>
-  <div class="separator"></div>
-  <button id="kb-undo" title="Ctrl+Z">↩️</button>
-  <button id="kb-redo" title="Ctrl+Y">↪️</button>
-</div>
-<main id="kb-board" class="kb-board"></main>
+<body class="tool-body kb-body">
+<!--ICON_SPRITE-->
+<header class="tool-topbar kb-toolbar" aria-label="Панель инструментов канбан">
+  <a class="tool-icon-link kb-home" href="index.html" aria-label="Ко всем инструментам" data-icon-tooltip="Домой · Ко всем инструментам"><!--ICON:home--><span class="kb-home-caption" aria-hidden="true">Домой</span></a>
+  <span class="tool-brand kb-brand"><!--ICON:kanban--><span class="tool-brand-title">Канбан</span></span>
+  <div class="tool-separator" aria-hidden="true"></div>
+  <div class="kb-toolbar-group" aria-label="Файл">
+    <button id="kb-save" class="tool-button tool-button--primary"><!--ICON:save--><span class="ui-label">Сохранить</span></button>
+    <button id="kb-save-as" class="tool-button"><!--ICON:export--><span class="ui-label">Сохранить как…</span></button>
+    <button id="kb-open" class="tool-button"><!--ICON:file-open--><span class="ui-label">Открыть</span></button>
+    <button id="kb-share" class="tool-button"><!--ICON:share--><span class="ui-label">Поделиться</span></button>
+  </div>
+  <div class="tool-separator" aria-hidden="true"></div>
+  <div class="kb-toolbar-group kb-history-group" aria-label="История">
+    <button id="kb-undo" class="tool-button tool-button--ghost tool-icon-button" aria-label="Отменить" data-icon-tooltip="Отменить · Ctrl+Z"><!--ICON:undo--></button>
+    <button id="kb-redo" class="tool-button tool-button--ghost tool-icon-button" aria-label="Повторить" data-icon-tooltip="Повторить · Ctrl+Y"><!--ICON:redo--></button>
+  </div>
+</header>
+<main id="kb-board" class="kb-board" aria-label="Канбан-доска"></main>
 <script><!--KB_JS--></script>
 </body>
 </html>

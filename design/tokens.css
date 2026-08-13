@@ -1,45 +1,135 @@
-/* design/tokens.css — дизайн-токены (этап 4.3).
-   Общий фундамент для всех инструментов сайта: подключается ПЕРВЫМ,
-   до components.css и стилей конкретного инструмента.
-
-   Два слоя переменных:
-   --tool-* — мост «палитра → CSS»: applyPalette() инструмента пишет их в :root
-              через style.setProperty; значения ниже — дефолты до инициализации.
-   --ds-*   — статические токены дизайн-системы (шрифт, радиусы, базовые серые,
-              акценты). Используются components.css и стилями инструментов. */
+/* design/tokens.css — shared design tokens.
+   Phase 1 establishes the approved Quiet Electric Workshop semantic foundation.
+   Global --ds-* values intentionally keep the historical Hub/Kanban appearance;
+   the tree editor bridges them to the semantic tokens on body in style.css. */
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  /* мост палитры (пишутся из JS) */
-  --tool-toolbar-bg:#141931;
+  /* Runtime palette bridge: app code may override these user-editable values. */
+  --tool-toolbar-bg:#141A33;
   --tool-btn-export:#47bd17;
   --tool-btn-hidden:#d92b3a;
   --tool-btn-settings:#4a527e;
   --tool-btn-search:#2f66d8;
   --tool-btn-theme:#4a527e;
-  --tool-canvas-bg:#f4f2ea;
-  /* статические токены */
-  --ds-font-ui:'Segoe UI',Arial,sans-serif;
-  --ds-font-mono:monospace;
-  --ds-radius-sm:4px;
-  --ds-radius-md:6px;
-  --ds-radius-lg:8px;
-  --ds-radius-xl:12px;
-  /* нейтральные (тёмная гамма — фоны панелей/инпутов, светлая — рамки/текст) */
-  --ds-gray-950:#0a0e20;
-  --ds-gray-900:#151a31;
-  --ds-gray-800:#1e2440;
-  --ds-gray-700:#2e3556;
-  --ds-gray-600:#3d4570;
-  --ds-gray-500:#6b74a0;
-  --ds-gray-400:#9aa3c7;
-  --ds-gray-200:#e3e6f0;
-  --ds-gray-100:#f2f0e9;
-  /* акценты */
-  --ds-accent:#2f66d8;
-  --ds-accent-strong:#2653b8;
-  --ds-success:#47bd17;
-  --ds-success-strong:#3a9c11;
-  --ds-danger:#d92b3a;
-  --ds-danger-strong:#b81f2d;
-  --ds-warn:#f59e0b;
+  --tool-canvas-bg:#0B1024;
+
+  /* Typography */
+  --font-ui:"Onest","Segoe UI Variable","Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+  --font-mono:ui-monospace,"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --text-xs:.6875rem;
+  --text-sm:.71875rem;
+  --text-tooltip:.75rem;
+  --text-label:.78125rem;
+  --text-ui:.8125rem;
+  --text-section:.84375rem;
+  --text-panel-title:.9375rem;
+  --text-app-title:1rem;
+  --text-dialog-title:1.0625rem;
+  --line-xs:.875rem;
+  --line-meta:.9375rem;
+  --line-sm:1rem;
+  --line-node:1.0625rem;
+  --line-ui:1.125rem;
+  --line-title:1.25rem;
+  --line-app-title:1.375rem;
+  --line-dialog-title:1.5rem;
+  --weight-regular:450;
+  --weight-medium:500;
+  --weight-semibold:600;
+  --weight-heading:650;
+  --weight-bold:700;
+
+  /* Semantic dark palette — default to avoid a light flash before app init. */
+  --color-canvas:#0B1024;
+  --color-canvas-grid:#151C38;
+  --color-surface-1:#141A33;
+  --color-surface-2:#1B2242;
+  --color-surface-3:#242C52;
+  --color-surface-4:#303960;
+  --color-border-subtle:#30385C;
+  --color-border-default:#414B73;
+  --color-border-strong:#59658E;
+  --color-text-primary:#F4F1EB;
+  --color-text-secondary:#C6CADB;
+  --color-text-muted:#929AB8;
+  --color-text-disabled:#68708E;
+  --color-cobalt:#5B6EFF;
+  --color-cobalt-solid:#4659DE;
+  --color-acid:#72D94B;
+  --color-acid-muted:#3E8C32;
+  --color-acid-rim:#72D94B;
+  --color-violet:#A985F3;
+  --color-taupe:#BCA99B;
+  --color-oxblood:#9E302D;
+  --color-danger:#E15A57;
+  --color-warning:#F0B84A;
+  --color-info:#65A9F5;
+  --color-path-valid:#59D27A;
+  --color-path-invalid:#E15A57;
+
+  /* Spacing */
+  --space-0:0;--space-1:2px;--space-2:4px;--space-3:6px;--space-4:8px;--space-5:10px;--space-6:12px;
+  --space-8:16px;--space-10:20px;--space-12:24px;--space-16:32px;--space-20:40px;
+  --panel-padding:16px;--panel-padding-large:18px;--panel-header-padding-x:16px;--panel-header-height:44px;
+  --field-label-gap:6px;--field-gap:12px;--group-gap:16px;--section-gap:20px;--toolbar-button-gap:4px;
+  --form-grid-row-gap:10px;--form-grid-column-gap:12px;--card-padding:12px;
+  --fixed-actions-padding-y:10px;--fixed-actions-padding-x:14px;--dock-panel-gap:12px;--floating-safe-margin:16px;
+
+  /* Controls and icon metrics — definitions only; unified components are phase 3. */
+  --control-h-compact:30px;--control-h:34px;--control-h-large:36px;
+  --icon-button-compact:30px;--icon-button:34px;--toolbar-button:36px;--toolbar-height:58px;
+  --chip-h-compact:22px;--chip-h:24px;--checkbox-compact:16px;--checkbox-size:18px;
+  --stepper-hit-compact:24px;--stepper-hit:28px;--swatch-compact:24px;--swatch-size:28px;
+  --scrollbar-compact:8px;--scrollbar-size:10px;
+  --icon-xs:14px;--icon-sm:16px;--icon-md:18px;--icon-lg:20px;--hit-icon:34px;
+
+  /* Approved future panel/workspace constraints — not activated by phase 1. */
+  --panel-node-min:360px;--panel-node-preferred:400px;--panel-node-max:440px;
+  --panel-connection-min:340px;--panel-connection-preferred:380px;--panel-connection-max:420px;
+  --panel-utility-preferred:440px;
+  --panel-criteria-min:480px;--panel-criteria-preferred:560px;--panel-criteria-max:720px;
+  --panel-path-min:300px;--panel-path-preferred:380px;--panel-path-max:520px;
+  --workspace-effects-wide-min:760px;--workspace-effects-preferred:920px;--workspace-effects-max:1080px;
+
+  /* Radius */
+  --radius-xs:4px;--radius-sm:6px;--radius-control:8px;--radius-card:10px;--radius-panel:12px;
+  --radius-dialog:14px;--radius-focus:16px;--radius-pill:999px;
+
+  /* Elevation (dark defaults) */
+  --shadow-surface-1:0 1px 0 rgba(255,255,255,.025);
+  --shadow-surface-2:0 8px 24px rgba(0,0,0,.24);
+  --shadow-surface-3:0 12px 34px rgba(0,0,0,.34);
+  --shadow-surface-4:0 22px 64px rgba(0,0,0,.46);
+
+  /* Motion definitions only. Broad transition migration belongs to phase 11. */
+  --motion-press:70ms;--motion-hover:110ms;--motion-popover:140ms;--motion-panel:180ms;
+  --motion-layout:220ms;--motion-focus:240ms;--motion-emphasis:420ms;
+  --ease-standard:cubic-bezier(.2,.8,.2,1);--ease-emphasized:cubic-bezier(.16,1,.3,1);--ease-exit:cubic-bezier(.4,0,1,1);
+
+  /* Explicit root stacking scale. Existing local z-index values migrate only when safe. */
+  --z-canvas:0;--z-graph:10;--z-node-controls:20;--z-canvas-overlays:30;--z-dock-panels:100;
+  --z-context-panels:120;--z-floating-panels:140;--z-drag-preview:180;--z-dropdown:300;--z-tooltip:340;--z-toolbar-tooltip:1100;--z-panel-tooltip:5000;
+  --z-toast:380;--z-modal-backdrop:500;--z-modal:520;--z-command-palette:540;--z-settings-overlay:6500;--z-settings-tooltip:6600;--z-dialog-backdrop:7000;--z-dialog:7020;--z-critical:600;
+
+  /* Historical shared aliases: preserve Hub/Kanban until phase 12. */
+  --ds-font-ui:'Segoe UI',Arial,sans-serif;--ds-font-mono:monospace;
+  --ds-radius-sm:4px;--ds-radius-md:6px;--ds-radius-lg:8px;--ds-radius-xl:12px;
+  --ds-toolbar-icon-size:38px;--ds-number-stepper-width:20px;--ds-number-stepper-arrow:#6b74a0;
+  --ds-scrollbar-size:10px;--ds-scrollbar-track:rgba(107,116,160,.14);--ds-scrollbar-thumb:#9aa3c7;--ds-scrollbar-thumb-hover:#6b74a0;
+  --ds-gray-950:#0a0e20;--ds-gray-900:#151a31;--ds-gray-800:#1e2440;--ds-gray-700:#2e3556;--ds-gray-600:#3d4570;
+  --ds-gray-500:#6b74a0;--ds-gray-400:#9aa3c7;--ds-gray-200:#e3e6f0;--ds-gray-100:#f2f0e9;
+  --ds-accent:#2f66d8;--ds-accent-strong:#2653b8;--ds-success:#47bd17;--ds-success-strong:#3a9c11;
+  --ds-danger:#d92b3a;--ds-danger-strong:#b81f2d;--ds-warn:#f59e0b;
+}
+
+:root[data-theme="light"]{
+  --color-canvas:#F3F0E9;--color-canvas-grid:#DDD9D1;--color-surface-1:#FCFAF6;--color-surface-2:#F0EDF5;
+  --color-surface-3:#E9E6F0;--color-surface-4:#DDD9E8;--color-border-subtle:#D8D3DD;--color-border-default:#C5C0CF;
+  --color-border-strong:#9791AA;--color-text-primary:#20233A;--color-text-secondary:#4C526C;--color-text-muted:#66708D;
+  --color-text-disabled:#969BAD;--color-cobalt:#3F51C8;--color-cobalt-solid:#3F51C8;--color-acid:#347D24;
+  --color-acid-muted:#347D24;--color-acid-rim:#438F2A;--color-violet:#7256B5;--color-taupe:#7C665B;
+  --color-oxblood:#9F2D2A;--color-danger:#9F2D2A;--color-warning:#8A5A00;--color-info:#2568A9;
+  --color-path-valid:#2F7F45;--color-path-invalid:#A53032;
+  --shadow-surface-1:0 1px 2px rgba(34,30,45,.06);--shadow-surface-2:0 10px 28px rgba(48,40,65,.12);
+  --shadow-surface-3:0 14px 36px rgba(48,40,65,.16);--shadow-surface-4:0 24px 70px rgba(48,40,65,.22);
 }

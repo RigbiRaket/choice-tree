@@ -4,6 +4,7 @@
 // нет: что попадает в отчёт, решает переданный getState.
 
 import { downloadBlob } from './fileio.js';
+import {createIcon,setIconTooltip} from '../ui/icons.js';
 
 /**
  * @param {{
@@ -36,7 +37,7 @@ export function installErrorHandler(opts = {}) {
     banner = document.createElement('div');
     banner.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6000;' +
       'background:#7f1d1d;color:#fff;border:1px solid #e8394b;border-radius:10px;padding:12px 16px;' +
-      'display:flex;align-items:center;gap:12px;font-family:Segoe UI,Arial,sans-serif;font-size:13px;' +
+      'display:flex;align-items:center;gap:12px;font-family:var(--font-ui);font-size:var(--text-ui);line-height:var(--line-ui);' +
       'box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:90vw';
     const txt = document.createElement('span');
     txt.textContent = opts.bannerText || 'Произошла ошибка. Работу можно продолжить, но лучше сохранить файл.';
@@ -47,8 +48,8 @@ export function installErrorHandler(opts = {}) {
     dl.onclick = () => downloadBlob(buildReport(), appName + '-error-report.json', 'application/json');
     banner.appendChild(dl);
     const close = document.createElement('button');
-    close.textContent = opts.closeText || '✕';
-    close.title = 'Закрыть';
+    if(opts.closeText)close.textContent=opts.closeText;else{close.classList.add('icon-only');close.appendChild(createIcon('close'));setIconTooltip(close,'Закрыть');}
+    if(opts.closeText)close.dataset.tooltip = 'Закрыть';
     close.style.cssText = 'padding:7px 10px;border:none;border-radius:6px;background:transparent;color:#fecaca;cursor:pointer;font-weight:700';
     close.onclick = () => { banner.remove(); banner = null; };
     banner.appendChild(close);

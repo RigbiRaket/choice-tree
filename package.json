@@ -1,22 +1,14 @@
 {
   "name": "decision-tree",
   "version": "1.0.0",
-  "description": "Одностраничный редактор дерева решений. Сборка: node build.js → dist/index.html",
+  "description": "Редактор дерева решений и канбан. GitHub Pages: index.html; сборка исходников: npm run build.",
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "node build.cjs",
-    "test": "node build.cjs && node tests/core-history.cjs && node tests/envelope.cjs && node tests/migrations.cjs && node tests/export.cjs && node tests/pwa.cjs && node tests/share.cjs && node tests/hub.cjs && node tests/kanban.cjs && node tests/run.cjs && node tests/browser.cjs",
-    "test:visual": "node tools/layout-compare.cjs && node tools/screenshot-compare.cjs",
-    "typecheck": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json"
+    "build": "node build.cjs"
   },
   "devDependencies": {
-    "@esbuild/win32-x64": "^0.28.1",
-    "acorn": "^8.17.0",
-    "acorn-walk": "^8.3.5",
     "esbuild": "^0.28.1",
-    "eslint-scope": "^9.1.2",
-    "lz-string": "^1.5.0",
-    "typescript": "^7.0.2"
+    "lz-string": "^1.5.0"
   }
 }

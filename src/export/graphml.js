@@ -36,6 +36,8 @@ export function exportToGraphML(nodes, connections) {
     '  <key id="a3" for="node" attr.name="x" attr.type="double"/>',
     '  <key id="a4" for="node" attr.name="y" attr.type="double"/>',
     '  <key id="a5" for="edge" attr.name="label" attr.type="string"/>',
+    '  <key id="a6" for="edge" attr.name="description" attr.type="string"/>',
+    '  <key id="a7" for="node" attr.name="achievements" attr.type="string"/>',
     '  <graph id="G" edgedefault="directed">',
   ];
 
@@ -46,7 +48,10 @@ export function exportToGraphML(nodes, connections) {
     const x = Number(node.x) || 0, y = Number(node.y) || 0;
     const w = Number(node.width) || 320, h = Number(node.height) || 100;
     geo.set(node.id, { x, y, w, h });
-    const label = escapeXml(node.title || '');
+    const plainLabel=escapeXml(String(node.title||''));
+    const labelParts=[String(node.title||'')];
+    (node.achievements||[]).forEach(ach=>{if(ach?.text){let line='🏆 '+ach.text;if(ach.requirements?.length)line+=' | Требования: '+formatRequirements(ach.requirements);labelParts.push(line);}});
+    const label = escapeXml(labelParts.join('\n')).replace(/\n/g,'&#10;');
     lines.push(`    <node id="${escapeXml(xmlId(node.id))}">`);
     lines.push(`      <data key="d2">`);
     lines.push(`        <y:RectD X="${x}" Y="${y}" Width="${w}" Height="${h}"/>`);
@@ -74,13 +79,15 @@ export function exportToGraphML(nodes, connections) {
     lines.push(`      <data key="d4">`);
     lines.push(`        <yjs:ShapeNodeStyle shape="ROUND_RECTANGLE" fill="#FF1E2440" stroke="#FF3D4570"/>`);
     lines.push(`      </data>`);
-    lines.push(`      <data key="a0">${label}</data>`);
+    lines.push(`      <data key="a0">${plainLabel}</data>`);
     if (node.description) {
       lines.push(`      <data key="a1">${escapeXml(node.description)}</data>`);
     }
     if (node.chapter !== undefined && node.chapter !== null && node.chapter !== '') {
       lines.push(`      <data key="a2">${escapeXml(node.chapter)}</data>`);
     }
+    const achData=(node.achievements||[]).filter(a=>a?.text).map(a=>a.text+(a.requirements?.length?' | Требования: '+formatRequirements(a.requirements):'')).join('\n');
+    if(achData)lines.push(`      <data key="a7">${escapeXml(achData)}</data>`);
     lines.push(`      <data key="a3">${x}</data>`);
     lines.push(`      <data key="a4">${y}</data>`);
     lines.push(`    </node>`);
@@ -99,6 +106,7 @@ export function exportToGraphML(nodes, connections) {
     // П9.7: подпись ребра несёт и требования/эффекты (как чипы на канвасе)
     const parts = [];
     if (conn.label1) parts.push(String(conn.label1));
+    if (conn.description && String(conn.description).trim()) parts.push('Описание: ' + String(conn.description).trim());
     if (conn.requirements && conn.requirements.length)
       parts.push('Требования: ' + formatRequirements(conn.requirements));
     const effs = formatConsequences(conn.consequences);
@@ -153,6 +161,7 @@ export function exportToGraphML(nodes, connections) {
       lines.push(`      </data>`);
       lines.push(`      <data key="a5">${label}</data>`);
     }
+    if (conn.description && String(conn.description).trim()) lines.push(`      <data key="a6">${escapeXml(conn.description)}</data>`);
     lines.push(`      <data key="d8">`);
     if (conn.isCustomLink) {
       lines.push(`        <yjs:PolylineEdgeStyle>`);

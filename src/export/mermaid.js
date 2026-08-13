@@ -29,6 +29,11 @@ export function exportToMermaid(nodes, connections) {
     if (node.chapter) parts.push('<i>' + escapeMermaid(node.chapter) + '</i>');
     if (node.requirements && node.requirements.length)
       parts.push('<small>' + escapeMermaid('Требования: ' + formatRequirements(node.requirements)) + '</small>');
+    (node.achievements||[]).forEach(ach=>{
+      if(!ach?.text)return;
+      let line='Достижение: '+ach.text;
+      if(ach.requirements?.length)line+=' — требования: '+formatRequirements(ach.requirements);
+      parts.push('<small>'+escapeMermaid(line)+'</small>');});
     const label = parts.join('<br/>');
 
     // Корневой блок — двойная рамка, остальные — обычные прямоугольники
@@ -48,6 +53,8 @@ export function exportToMermaid(nodes, connections) {
 
     const parts = [];
     if (conn.label1) parts.push(escapeMermaid(conn.label1));
+    if (conn.description && String(conn.description).trim())
+      parts.push('<small>' + escapeMermaid('Описание: ' + String(conn.description).trim()) + '</small>');
     if (conn.requirements && conn.requirements.length)
       parts.push('<small>' + escapeMermaid('Требования: ' + formatRequirements(conn.requirements)) + '</small>');
     const effs = formatConsequences(conn.consequences);

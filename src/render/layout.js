@@ -10,10 +10,10 @@ export function generateId(){return Math.max(0,...S.nodes.map(n=>parseInt(n.id)|
 
 export function calcNodeDimensions(node){
   // Мемоизация: пересчёт только если содержимое или флаги отображения изменились
-  const dimKey=(S.allSpoilersVisible?1:0)+''+(S.achsHidden?1:0)+'|'+node.title+'|'+node.chapter+'|'+(node.showDescription?node.description:'')+'|'+(node.isSpoiler?1:0)+'|'+JSON.stringify(node.achievements||[]);
+  const dimKey=(S.allSpoilersVisible?1:0)+''+(S.achsHidden?1:0)+''+(S.allReqsVisible?1:0)+''+(S.uiHideTop?1:0)+'|'+node.title+'|'+node.chapter+'|'+(node.showDescription?node.description:'')+'|'+(node.isSpoiler?1:0)+'|'+JSON.stringify(node.achievements||[]);
   if(node._dimKey===dimKey)return;
   node._dimKey=dimKey;
-  node.width=320;let y=46;
+  node.width=320;let y=S.uiHideTop?8:46;
   if (node.isSpoiler&&!S.allSpoilersVisible){
     node.titleLines=[t('spoilerTitle')];node.descLines=[];node.achLines=[];
     node.height=y+32;return;}
@@ -27,11 +27,23 @@ export function calcNodeDimensions(node){
   y=measureFields(node,y);
   node.height=y+12;}
 
-export function estimateConnLabelWidth(c){
+// Connection anchors historically target the center of the visible body below
+// the 46px header. When B6 hides that header completely, the physical card
+// itself becomes the body, so anchors must use its true vertical center.
+export function getNodeConnectionAnchorY(node){
+  const h=Math.max(Number(node?.height)||0,S.uiHideTop?1:46);
+  return S.uiHideTop?Number(node?.y||0)+h/2:Number(node?.y||0)+46+(h-46)/2;
+}
+
+export function estimateConnContentWidth(c,wrappedDescriptionLines=null){
   const label=c.label1||'Вариант';
-  let w=Math.max(label.length*8.4,80)+56;
+  const hasDescription=!!String(c.description||'').trim();
+  // Две кнопки справа (описание + эффекты) резервируются только когда описание есть.
+  let w=Math.max(label.length*8.4,80)+(hasDescription?88:56);
+  if(c.showDescription&&hasDescription){
+    const lines=wrappedDescriptionLines||getWrappedLines(String(c.description),42);
+    lines.forEach(line=>{w=Math.max(w,line.length*7+34);});}
   if(S.allReqsVisible&&c.requirements&&c.requirements.length){
-    // Формат синхронен с render/svg.js — общий formatRequirements (П3)
     const reqText='[Требования: '+formatRequirements(c.requirements)+']';
     w=Math.max(w,reqText.length*6.9+28);}
   if((c.showStats||S.showAllStats)&&c.consequences&&c.consequences.length){
@@ -42,22 +54,34 @@ export function estimateConnLabelWidth(c){
       if(e.value!==undefined&&e.value!==null&&e.value!==''&&e.value!==0)
         statsW=Math.max(statsW,(`${e.stat||''}:${(e.value>0?'+':'')+e.value}`).length*7+30);});
     w=Math.max(w,statsW);}
+  return w;}
+
+export function estimateConnLabelWidth(c){
+  const w=estimateConnContentWidth(c);
   const elbowPad=w>200?110:85;
   return w+elbowPad;}
 
 export function estimateConnUiMetrics(c){
-  // Мемоизация: инвалидация по флагам отображения и содержимому связи
-  const mKey=(S.allReqsVisible?1:0)+''+(S.showAllStats?1:0)+''+(c.showStats?1:0)+'|'+(c.label1||'')+'|'+JSON.stringify(c.requirements||[])+'|'+JSON.stringify(c.consequences||[]);
+  // Одна общая метрика используется и layout, и SVG: описание, эффекты и
+  // соседние плашки резервируют идентичную высоту.
+  const mKey=(S.allReqsVisible?1:0)+''+(S.showAllStats?1:0)+''+(c.showStats?1:0)+''+(c.showDescription?1:0)+'|'+(c.label1||'')+'|'+(c.description||'')+'|'+JSON.stringify(c.requirements||[])+'|'+JSON.stringify(c.consequences||[]);
   if(c._mKey===mKey&&c._mVal)return c._mVal;
+  const cached=c._mCache&&c._mCache.get(mKey);
+  if(cached){c._mKey=mKey;c._mVal=cached;return cached;}
   let validEffs=[],groupedStats={};
   if(c.consequences&&c.consequences.length){
     validEffs=c.consequences.filter(e=>e&&((e.text&&String(e.text).trim()!=='')||(e.value!==undefined&&e.value!==null&&e.value!=='')));
     validEffs.forEach(e=>{if(!groupedStats[e.category])groupedStats[e.category]=[];groupedStats[e.category].push(e);});}
   const showReq=S.allReqsVisible&&c.requirements&&c.requirements.length;
-  const topOffset=showReq?-56:-18; // чип требований (П6 v3): rect на alY-52..-32 + зазор
-  let bottomOffset=18;
-  if((c.showStats||S.showAllStats)&&validEffs.length){
-    let sY=38;
+  const topOffset=showReq?-56:-18;
+  const descriptionLines=(c.showDescription&&String(c.description||'').trim())?getWrappedLines(String(c.description),42):[];
+  const descriptionTop=22;
+  const descriptionHeight=descriptionLines.length?descriptionLines.length*15+24:0;
+  const statsVisible=(c.showStats||S.showAllStats)&&validEffs.length;
+  const statsTop=descriptionTop+descriptionHeight+(descriptionHeight&&statsVisible?8:0);
+  let bottomOffset=descriptionHeight?descriptionTop+descriptionHeight:18;
+  if(statsVisible){
+    let sY=statsTop+16;
     Object.keys(groupedStats).forEach(cat=>{
       sY+=20;
       groupedStats[cat].forEach(e=>{
@@ -67,7 +91,10 @@ export function estimateConnUiMetrics(c){
       sY+=4;});
     bottomOffset=sY;}
   c._mKey=mKey;
-  c._mVal={topOffset,bottomOffset,uiHeight:bottomOffset-topOffset,uiWidth:estimateConnLabelWidth(c),validEffs,groupedStats};
+  c._mVal={topOffset,bottomOffset,uiHeight:bottomOffset-topOffset,uiWidth:estimateConnContentWidth(c,descriptionLines),validEffs,groupedStats,descriptionLines,descriptionTop,descriptionHeight,statsTop};
+  if(!c._mCache)c._mCache=new Map();
+  c._mCache.set(mKey,c._mVal);
+  if(c._mCache.size>4)c._mCache.delete(c._mCache.keys().next().value);
   return c._mVal;}
 
 export function estimatePairLayoutStackHeight(conns){
@@ -96,7 +123,7 @@ export function estimatePairCorridorWidth(conns){
 
 function expandVerticalForConnStacks(){
   const BUNDLE_GAP=22;
-  const midY=n=>n.y+46+(Math.max(n.height,46)-46)/2;
+  const midY=n=>getNodeConnectionAnchorY(n);
   const nodeBot=n=>n.y+Math.max(n.height||46,46);
   const pairMap=new Map();
   for(let i=0;i<S.connections.length;i++){
@@ -606,8 +633,8 @@ export function autoLayout(){
       const fr=getNode(c.from),to=getNode(c.to);
       if(!fr||!to)continue;
       if(fr.chapter!==ch||to.chapter!==ch)continue;
-      const frMid=fr.y+46+(Math.max(fr.height,46)-46)/2;
-      const toMid=to.y+46+(Math.max(to.height,46)-46)/2;
+      const frMid=getNodeConnectionAnchorY(fr);
+      const toMid=getNodeConnectionAnchorY(to);
       const labelY=(frMid+toMid)/2;
       if(labelY-80<mi)mi=labelY-80;
       if(labelY+80>mx)mx=labelY+80;}
@@ -637,8 +664,8 @@ export function autoLayout(){
         if(!xOverlap(chObs2[i],chObs2[j]))continue;
         const pr=getChYRange(chObs2[j].name);
         if(pr.max>mpb)mpb=pr.max;}
-      if(mpb!==-Infinity&&cr.min<mpb+200){
-        const d=mpb+200-cr.min;
+      if(mpb!==-Infinity&&cr.min<mpb+290){
+        const d=mpb+290-cr.min;
         S.nodes.forEach(n=>{
           if(n.chapter===chObs2[i].name)n.y+=d;});}}};
   doChSep();
@@ -656,7 +683,10 @@ export function autoLayout(){
   fixSiblingGaps(); // после сжатия — восстановить минимальные зазоры и центрирование родителей
   alignSingleChildChains(); // выровнять цепочки единственных детей (84→85), сбитые сжатием
   limitSpLift(); // повторно: сжатие могло сдвинуть якоря sp-стеков
-  doChSep();
+  // Внутренний резерв 290 px сохраняет принятый контракт межглавной раскладки.
+  // Последний расчёт размеров должен предшествовать разведению рамок: иначе
+  // выросшая после раскладки глава снова заходила на следующую.
   recalcAllNodeSizes();
+  doChSep();
   recalcAllStats();
   S.fx.render();}

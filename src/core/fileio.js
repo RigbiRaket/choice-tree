@@ -16,13 +16,17 @@ export function downloadBlob(data, filename, mimeType = 'application/octet-strea
  * Файловый канал с памятью об открытом/сохранённом файле.
  * promptName — необязательный колбэк для fallback-сохранения (нет FS API):
  * получает предложенное имя, возвращает имя файла или null (отмена).
- * @param {{suggestedName?:string, description?:string, extensions?:string[], mimeType?:string, promptName?:(suggested:string)=>Promise<string|null>}} [opts]
+ * @param {{suggestedName?:string, description?:string, extensions?:string[], mimeType?:string, promptName?:(suggested:string)=>Promise<string|null>, onError?:(error:unknown,stage:string)=>void}} [opts]
  */
 export function createFileIO(opts = {}) {
   const suggestedName = opts.suggestedName || 'file.txt';
   const mimeType = opts.mimeType || 'text/plain';
   const extensions = opts.extensions || ['.txt'];
   const description = opts.description || 'File';
+  const reportError = (error, stage) => {
+    console.warn(stage + ' failed, falling back to download:', error);
+    if (opts.onError) opts.onError(error, stage);
+  };
   const fsTypes = [{ description, accept: { [mimeType]: extensions } }];
   const hasFS = typeof window !== 'undefined' && 'showSaveFilePicker' in window;
   let handle = null; // FileSystemFileHandle открытого/сохранённого файла
@@ -67,10 +71,12 @@ export function createFileIO(opts = {}) {
           return true;
         } catch (e) {
           if (e && e.name === 'AbortError') return false;
-          // Права отозваны/файл удалён/сбой записи (большие Blob в некоторых
-          // Chromium) — НЕ молчим (Проблемы9 з.6.1): логируем и пробуем saveAs
-          console.warn('save to remembered file failed, falling back to saveAs:', e);
+          // После await повторный picker уже может потерять user activation.
+          // Поэтому сразу используем надёжный download-fallback.
+          reportError(e, 'save to remembered file');
           handle = null;
+          downloadBlob(text, suggestedName, mimeType);
+          return true;
         }
       }
       return this.saveAs(text);
@@ -89,7 +95,7 @@ export function createFileIO(opts = {}) {
           if (e && e.name === 'AbortError') return false;
           // SecurityError (iframe), сбой записи большого файла и т.п. — фоллбек
           // на скачивание, с логом причины (Проблемы9 з.6.1: раньше — тишина)
-          console.warn('showSaveFilePicker/write failed, falling back to download:', e);
+          reportError(e, 'showSaveFilePicker/write/close');
         }
       }
       let name = suggestedName;

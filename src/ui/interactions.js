@@ -4,23 +4,33 @@ import {attachPanZoom} from '../core/canvas.js';
 import {getNode,getInConnsOrdered} from '../model/livegraph.js';
 import {scheduleMinimap} from '../render/minimap.js';
 import {$,canvas,svg,nodeEditor,connEditor,updateTransform,isEditingField} from './dom.js';
-import {undo,redo} from './history.js';
+import {undo,redo,flushPendingSaves} from './history.js';
 import {clearHighlight,showPathVariants} from './pathpanel.js';
 import {editNode,editConnection,positionConnEditor,updateConnNav,moveFocusNext,_navSwitchConn} from './editors.js';
-import {createChildNode,createSiblingBelow,deleteNodeConfirm,copyNode,cutNode,pasteNode,insertNodeAfter,insertNodeBefore} from './nodeops.js';
+import {setInspectorIntent,setInspectorActive,requestPanelLayout} from './panellayout.js';
+import {createChildNode,createParallelConnectionFromContext,createSiblingBelow,deleteNodeConfirm,copyNode,cutNode,pasteNode,insertNodeAfter,insertNodeBefore} from './nodeops.js';
+import {cancelCameraMotion} from './camera.js';
 
-// Pan/zoom — ядро (этап 2.2); здесь только предметные детали: что не считается
-// началом панорамирования и сброс подсветки/редакторов при захвате канваса.
+// Pan/zoom — ядро различает короткий tap и drag по экранному порогу.
+// Настоящий pan сохраняет выбранный блок и focus-маршрут; обычный клик по
+// пустому холсту очищает их. Открытые редакторы блоков и связей во время
+// pan остаются открытыми: перемещение холста не является командой закрытия UI.
+function clearCanvasSelection(){
+  S.graphKeyboardFocusNodeId=null;S.graphKeyboardFocusConnId=null;
+  clearHighlight();setInspectorIntent('node-editor',false,{request:false});setInspectorIntent('conn-editor',false,{request:false});nodeEditor.style.display='none';connEditor.style.display='none';requestPanelLayout('canvas-clear-inspectors');if(S.fx.syncToolbarState)S.fx.syncToolbarState();}
+let suppressCanvasClickUntil=0;
 attachPanZoom({
   element:canvas,
   get:()=>({x:S.canvasOffsetX,y:S.canvasOffsetY,scale:S.scale}),
   set:t=>{S.canvasOffsetX=t.x;S.canvasOffsetY=t.y;S.scale=t.scale;},
-  minScale:0.05,maxScale:6,
-  shouldStartPan:e=>!(e.target.closest('g.node-group')||e.target.closest('.connection-group')||e.target.closest('.conn-ui-group')||e.target.closest('.editor-panel')||e.target.closest('.toolbar')||e.target.closest('#minimap-container')||e.target.closest('#path-variants-panel')),
+  dragThreshold:6,
+  shouldStartPan:e=>!(e.target.closest('g.node-group')||e.target.closest('.connection-group')||e.target.closest('.conn-ui-group')||e.target.closest('.editor-panel')||e.target.closest('.toolbar')||e.target.closest('#minimap-dock')||e.target.closest('#path-variants-panel')),
   onPanStart:()=>{
+    cancelCameraMotion();
     S.isDraggingCanvas=true;
-    clearHighlight();nodeEditor.style.display='none';connEditor.style.display='none';},
+    suppressCanvasClickUntil=performance.now()+150;},
   onPanEnd:()=>{S.isDraggingCanvas=false;},
+  onTap:()=>clearCanvasSelection(),
   onChange:()=>{updateTransform();scheduleMinimap();}});
 // Делегирование кликов по связям: один слушатель вместо N на каждую связь
 svg.addEventListener('click',e=>{
@@ -32,7 +42,7 @@ svg.addEventListener('click',e=>{
   if(!conn)return;
   const to=getNode(conn.to);
   if(!to)return;
-  S.selectedNodeId=to.id;S.activePathHash=null;S._lastForceConnId=conn.id;
+  S.selectedNodeId=to.id;S.activePathHash=null;S._lastForceConnId=conn.id;S.graphKeyboardFocusNodeId=null;S.graphKeyboardFocusConnId=null;
   editNode(to);
   // Счётчик «N/M» и стрелки ‹ › обязаны показывать позицию именно открытой связи
   // в стабильном порядке (Проблемы9 задача 3) — иначе выбранная связь всегда «первая».
@@ -44,10 +54,11 @@ svg.addEventListener('click',e=>{
   S._suppressNavReset=false;
   updateConnNav();
   positionConnEditor();
-  showPathVariants(to.id,conn.id);});
+  showPathVariants(to.id,conn.id);S.fx.syncGraphVisualStates?.();if(S.fx.syncToolbarState)S.fx.syncToolbarState();});
 // Общая логика выбора блока — из клика по канвасу и из стрелок клавиатуры (задача 2.2)
-export function selectNode(node){
+export function selectNode(node,{keyboard=false}={}){
   S.selectedNodeId=node.id;S.activePathHash=null;S._lastForceConnId=null;
+  S.graphKeyboardFocusNodeId=keyboard?node.id:null;S.graphKeyboardFocusConnId=null;
   editNode(node);
   const inc=getInConnsOrdered(node.id);
   if(inc.length>0){
@@ -55,13 +66,13 @@ export function selectNode(node){
     S._suppressNavReset=true;
     editConnection(inc[S._currentConnIdx]);
     S._suppressNavReset=false;
-    updateConnNav();}else {connEditor.style.display='none';updateConnNav();}
-  positionConnEditor();
+    updateConnNav();}else {setInspectorIntent('conn-editor',false,{request:false});connEditor.style.display='none';updateConnNav();}
+  setInspectorActive('node-editor',{request:false});positionConnEditor();
   S._suppressNavReset=true;
   showPathVariants(node.id);
-  S._suppressNavReset=false;}
+  S._suppressNavReset=false;S.fx.syncGraphVisualStates?.();if(S.fx.syncToolbarState)S.fx.syncToolbarState();}
 canvas.addEventListener('click',e=>{
-  if(S.isDraggingCanvas)return;
+  if(S.isDraggingCanvas||performance.now()<suppressCanvasClickUntil)return;
   let ng=e.target.closest('g.node-group');
   if(!ng){
     const all=document.elementsFromPoint(e.clientX,e.clientY);
@@ -70,10 +81,12 @@ canvas.addEventListener('click',e=>{
   const nodeId=parseInt(ng.dataset.nodeId);
   const node=getNode(nodeId);
   if(!node)return;
-  if(S.selectedNodeId===node.id){clearHighlight();nodeEditor.style.display='none';connEditor.style.display='none';return;}
+  if(S.selectedNodeId===node.id){clearCanvasSelection();return;}
   selectNode(node);});
 // Навигация стрелками (задача 2.2): ближайший блок в выбранном направлении;
 // поперечная разница весит втрое, чтобы двигаться по «своей» линии.
+let parallelChordUntil=0;
+document.addEventListener('keyup',e=>{if(e.key==='Alt')parallelChordUntil=0;});
 function navigateArrow(key){
   const cur=S.selectedNodeId!==null?getNode(S.selectedNodeId):null;
   if(!cur)return;
@@ -88,17 +101,24 @@ function navigateArrow(key){
     else if(key==='ArrowDown'){if(dy<=0)continue;score=Math.abs(dx)*3+dy;}
     else {if(dy>=0)continue;score=Math.abs(dx)*3-dy;}
     if(score<bestScore){bestScore=score;best=n;}}
-  if(best)selectNode(best);}
+  if(best)selectNode(best,{keyboard:true});}
 document.addEventListener('keydown',e=>{
   const editing=isEditingField();
   const ctrl=e.ctrlKey||e.metaKey;
   const code=e.code;
+  if(e.key==='Escape'){
+    if(S.selectedNodeId!==null||S.activePathHash!==null||$('path-variants-panel').style.display!=='none'){e.preventDefault();clearCanvasSelection();}
+    return;}
   if(ctrl &&code==='KeyS'){e.preventDefault();$('export-json').click();return;}
-  if(ctrl &&code==='KeyF'){e.preventDefault();const inp=$('search-input');inp.classList.remove('hidden');inp.focus();return;}
+  if(ctrl &&code==='KeyF'){e.preventDefault();S.fx.setSettingsHubOpen?.(false);S.fx.setSearchOpen?.(true,{focus:true});return;}
   if(ctrl &&code==='KeyZ' &&!e.shiftKey){e.preventDefault();undo();return;}
   if(ctrl &&(code==='KeyY' ||(code==='KeyZ' &&e.shiftKey))){e.preventDefault();redo();return;}
+  // Переключение входящих связей работает прямо из редактора. Перед сменой
+  // связи фиксируем debounce-снимок, чтобы введённые значения не терялись.
+  if(e.altKey &&code==='Digit1'){e.preventDefault();flushPendingSaves();_navSwitchConn(+1,{keyboard:true});return;}
+  if(e.altKey &&code==='Digit2'){e.preventDefault();flushPendingSaves();_navSwitchConn(-1,{keyboard:true});return;}
   if(editing){
-    if(e.key==='Tab'){e.preventDefault();moveFocusNext();return;}
+    if(e.key==='Tab'){e.preventDefault();moveFocusNext(e.shiftKey?-1:1);return;}
     if(ctrl &&e.key==='Enter'){e.preventDefault();document.activeElement.blur();return;}
     return;}
   if(e.key==='Delete'||e.key==='Backspace'){
@@ -106,24 +126,25 @@ document.addEventListener('keydown',e=>{
     if(S.selectedNodeId!==null){const n=getNode(S.selectedNodeId);
       if(n){e.preventDefault();if(n.id!==S.nodes[0].id)deleteNodeConfirm(n);}}
     return;}
-  // Вклинивание блока (задача 2.1): Ctrl+Tab — справа, Ctrl+Shift+Tab — слева.
-  // preventDefault обязателен: браузер может перехватывать Ctrl+Tab для вкладок.
-  if(ctrl &&code==='Tab' &&!e.shiftKey){e.preventDefault();
+  // Ctrl+Tab перехватывается браузером, поэтому используются доступные сочетания.
+  if(ctrl &&e.shiftKey &&code==='KeyE'){e.preventDefault();
     if(S.selectedNodeId!==null){const n=getNode(S.selectedNodeId);if(n)insertNodeAfter(n);}
     return;}
-  if(ctrl &&code==='Tab' &&e.shiftKey){e.preventDefault();
+  if(ctrl &&!e.shiftKey &&code==='KeyQ'){e.preventDefault();
     if(S.selectedNodeId!==null){const n=getNode(S.selectedNodeId);if(n)insertNodeBefore(n);}
     return;}
+  // Задача 11.3: явно выбранная связь дублируется сразу Alt+3. Для блока
+  // Alt+3 только «взводит» короткую комбинацию; ←/→ выбирает сторону связи.
+  if(e.altKey &&code==='Digit3'){
+    e.preventDefault();
+    if(S._lastForceConnId!==null&&S._lastForceConnId!==undefined){parallelChordUntil=0;createParallelConnectionFromContext();}
+    else if(S.selectedNodeId!==null)parallelChordUntil=performance.now()+1200;
+    return;}
+  if(e.altKey&&performance.now()<parallelChordUntil&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    e.preventDefault();const direction=e.key==='ArrowLeft'?'left':'right';parallelChordUntil=0;createParallelConnectionFromContext(direction);return;}
   // Навигация по блокам стрелками (задача 2.2)
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'||e.key==='ArrowUp'||e.key==='ArrowDown'){
     e.preventDefault();navigateArrow(e.key);return;}
-  // Переключение и создание связей (задача 2.3): Alt+1 — следующая, Alt+2 — предыдущая,
-  // Alt+3 — новая связь от выбранного блока (createChildNode)
-  if(e.altKey &&code==='Digit1'){e.preventDefault();_navSwitchConn(+1);return;}
-  if(e.altKey &&code==='Digit2'){e.preventDefault();_navSwitchConn(-1);return;}
-  if(e.altKey &&code==='Digit3'){e.preventDefault();
-    if(S.selectedNodeId!==null){const n=getNode(S.selectedNodeId);if(n)createChildNode(n);}
-    return;}
   if(e.key==='Tab'){e.preventDefault();
     if(S.selectedNodeId!==null){const n=getNode(S.selectedNodeId);if(n)createChildNode(n);}
     return;}

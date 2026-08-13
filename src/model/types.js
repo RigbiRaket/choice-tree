@@ -19,6 +19,7 @@
  * @property {Requirement[]} requirements
  * @property {Object<string, number|string>} computedStats
  * @property {boolean} sp второстепенное событие
+ * @property {boolean} [spoiler] сохранённая отметка спойлера
  * @property {number} [level] глубина в дереве (заполняется autoLayout)
  */
 
@@ -29,6 +30,8 @@
  * @property {number|string} to id узла-приёмника
  * @property {string} label1 текст варианта
  * @property {string} label2 текст эффекта (генерируется из consequences)
+ * @property {string} description пользовательское описание варианта
+ * @property {boolean} showDescription презентационное раскрытие описания на канвасе
  * @property {boolean} isCustomLink дополнительная (не древесная) связь
  * @property {Consequence[]} consequences
  * @property {Requirement[]} requirements
@@ -80,6 +83,15 @@
  * @property {boolean} [isFullyValid] все шаги пути доступны
  */
 
+
+/**
+ * @typedef {Object} FavoritePath Именованный маршрут проекта (задача 5.5).
+ * @property {string} id стабильный id записи
+ * @property {string} name пользовательское имя
+ * @property {number|string|null} targetNodeId целевой блок
+ * @property {string[]} connectionIds последовательность стабильных id связей
+ */
+
 /** @typedef {Path[] & {truncated?: boolean}} PathList Список путей; truncated — поиск усечён бюджетом */
 
 /**
@@ -88,24 +100,27 @@
  * @property {string} [imgUrl]
  * @property {string} [steamDesc]
  * @property {string} [howToGet]
- * @property {'node'|'conn'|''|null} [pathType]
- * @property {number|string|null} [pathId]
+ * @property {'node'|'conn'|'events'|''|null} [pathType] legacy-представление одиночного события
+ * @property {number|string|null} [pathId] legacy-id одиночного события
+ * @property {{type:'node'|'conn',id:number|string,label?:string}[]} [pathEvents] упорядоченная цепочка блоков/связей
+ * @property {Requirement[]} [requirements] собственные требования достижения
  */
 
 /**
  * @typedef {Object} DerivedOperand Ссылка формулы на другой стат (Проблемы9 задача 1)
  * @property {string} [varId] стабильный id переменной (главный ключ ссылки)
+ * @property {string} [chapter] глава-источник для отображения и диагностики
  * @property {string} [category] денормализованная категория (для отображения/фолбэка)
  * @property {string} [stat] денормализованное имя (для отображения/фолбэка)
  */
 
 /**
- * @typedef {Object} DerivedSpec Производное начальное значение стата (Проблемы9 задача 1):
+ * @typedef {Object} DerivedSpec Производное начальное значение стата:
  * значение вычисляется из операндов в каждой точке пути, ручное initial игнорируется.
- * @property {'sum'|'sub'|'mul'|'div'|'continue'} op continue — копия одного операнда
+ * @property {'formula'|'sum'|'sub'|'mul'|'div'|'continue'|'follow'} op continue — копия одного операнда; арифметические op — legacy v4
+ * @property {('sum'|'sub'|'mul'|'div')[]} [operators] операции между соседними операндами
  * @property {DerivedOperand[]} operands
  */
-
 /**
  * @typedef {Object} StatSchemaItem Переменная схемы статов (этап 5.2)
  * @property {string} [id] стабильный id ("vN"); на него ссылаются varId требований/эффектов
@@ -117,11 +132,13 @@
 
 /**
  * @typedef {Object} CompiledDerived Прекомпилированный производный стат
- * @property {string} key ключ стата "Категория/Имя"
- * @property {'sum'|'sub'|'mul'|'div'|'continue'} op
+ * @property {string} key канонический ключ стата
+ * @property {'formula'|'continue'|'follow'} op
+ * @property {('sum'|'sub'|'mul'|'div')[]} [operators]
  * @property {string[]} operandKeys ключи операндов
+ * @property {string} [legacyKey] человекочитаемый ключ category/stat
+ * @property {string} [chapter]
  */
-
 /**
  * @typedef {Object} StatSchemaCategory Категория схемы статов главы
  * @property {string} category

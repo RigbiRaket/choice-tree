@@ -3,205 +3,426 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<meta name="theme-color" content="#151a31">
+<meta name="theme-color" content="#141A33">
 <title>Дерево выбора</title>
 <style><!--APP_CSS--></style>
 </head>
 <body>
-<div class="toolbar">
- <div class="dropdown btn-success">
-   <button class="dropdown-btn">💾 Экспорт / Импорт ▾</button>
-   <div class="dropdown-menu">
-     <button id="export-json">💾 Экспорт JSON</button>
-     <button id="export-as-btn">📤 Экспортировать как…</button>
-     <button id="share-url">🔗 Поделиться ссылкой</button>
-     <div class="sep"></div>
-     <button id="import-json">📂 Импорт JSON</button>
-     <div class="sep"></div>
-     <button id="templates-btn">📄 Шаблоны…</button>
-     <button id="preset-save">📄 Сохранить как шаблон</button>
+<!--ICON_SPRITE-->
+<div class="toolbar" role="toolbar" aria-label="Панель инструментов">
+ <a class="toolbar-home-link" id="toolbar-home" href="index.html" aria-label="Домой — ко всем инструментам" data-icon-tooltip="Домой · Ко всем инструментам"><!--ICON:home--><span class="toolbar-home-caption" aria-hidden="true">Домой</span></a>
+ <div class="toolbar-tool-brand" id="toolbar-tool-brand" aria-label="Инструмент: Дерево решений">
+   <!--ICON:graph--><span class="toolbar-tool-brand-title" id="tree-tool-brand-title">Дерево</span>
+   <span class="toolbar-tool-brand-caption" aria-hidden="true">Инструмент</span>
+ </div>
+ <div class="toolbar-group toolbar-group-project" role="group" aria-label="Проект" data-toolbar-group="project">
+  <div class="dropdown toolbar-project-dropdown">
+   <button class="dropdown-btn toolbar-project-toggle toolbar-action" id="project-menu-toggle" type="button" data-toolbar-item data-toolbar-short-label="Проект" aria-label="Проект" data-icon-tooltip="Экспорт / Импорт"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт / Импорт</span><span class="dropdown-chevron" aria-hidden="true"><!--ICON:collapse--></span></button>
+   <div class="dropdown-menu toolbar-menu" aria-label="Проект">
+     <button id="export-json" type="button"><!--ICON:save--><span class="ui-label" data-ui-label>Экспорт JSON</span><span class="menu-shortcut">Ctrl+S</span></button>
+     <button id="export-as-btn" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспортировать как…</span></button>
+     <button id="share-url" type="button"><!--ICON:share--><span class="ui-label" data-ui-label>Поделиться ссылкой</span></button>
+     <div class="sep project-import-sep project-import-sep-before"></div>
+     <button id="import-json" type="button"><!--ICON:import--><span class="ui-label" data-ui-label>Импорт JSON</span></button>
+     <div class="sep project-import-sep project-import-sep-after"></div>
+     <button id="templates-btn" type="button"><!--ICON:file-new--><span class="ui-label" data-ui-label>Шаблоны…</span></button>
+     <button id="favorite-paths-btn" type="button"><!--ICON:favorite--><span class="ui-label" data-ui-label>Избранные пути…</span></button>
+     <button id="preset-save" type="button"><!--ICON:save--><span class="ui-label" data-ui-label>Сохранить как шаблон</span></button>
    </div>
+  </div>
+  <span class="toolbar-group-caption" id="toolbar-group-project-caption">Проект</span>
  </div>
- <div class="dropdown btn-warning">
-   <button class="dropdown-btn">👁️ Скрываемые объекты ▾</button>
-   <div class="dropdown-menu">
-     <button id="toggle-desc">📝 Раскрыть описания</button>
-     <button id="toggle-spoilers">🙈 Раскрыть спойлеры</button>
-     <button id="toggle-stats">📊 Раскрыть эффекты</button>
-     <button id="toggle-reqs">🙈 Скрыть требования</button>
-     <button id="toggle-achs">🏆 Скрыть достижения</button>
+ <div class="toolbar-group toolbar-group-history" role="group" aria-label="История" data-toolbar-group="history">
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="toolbar-undo" type="button" data-toolbar-item data-toolbar-short-label="Отмена" aria-label="Отменить" data-icon-tooltip="Отменить" data-shortcut="Ctrl+Z"><!--ICON:undo--><span class="ui-label toolbar-visually-hidden" data-ui-label>Отменить</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="toolbar-redo" type="button" data-toolbar-item data-toolbar-short-label="Повтор" aria-label="Повторить" data-icon-tooltip="Повторить" data-shortcut="Ctrl+Y"><!--ICON:redo--><span class="ui-label toolbar-visually-hidden" data-ui-label>Повторить</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="history-toggle" type="button" data-toolbar-item data-toolbar-short-label="История" aria-label="История" data-icon-tooltip="История"><!--ICON:restore--><span class="ui-label toolbar-visually-hidden" data-ui-label>История</span></button>
+   <span class="toolbar-group-caption" id="toolbar-group-history-caption">История</span>
+ </div>
+ <div class="toolbar-group toolbar-group-create" role="group" aria-label="Создание" data-toolbar-group="create">
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="toolbar-create-child" type="button" data-toolbar-item data-toolbar-short-label="Следующий" aria-label="Создать следующий блок" data-icon-tooltip="Создать следующий блок" data-shortcut="Tab"><!--ICON:add-child--><span class="ui-label toolbar-visually-hidden" data-ui-label>Создать следующий блок</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="toolbar-create-sibling" type="button" data-toolbar-item data-toolbar-short-label="Ниже" aria-label="Создать блок ниже" data-icon-tooltip="Создать блок ниже" data-shortcut="Enter"><!--ICON:add-node--><span class="ui-label toolbar-visually-hidden" data-ui-label>Создать блок ниже</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="toolbar-insert-after" type="button" data-toolbar-item data-toolbar-short-label="Вправо" aria-label="Вклинить блок справа" data-icon-tooltip="Вклинить блок справа" data-shortcut="Ctrl+Shift+E"><!--ICON:insert-right--><span class="ui-label toolbar-visually-hidden" data-ui-label>Вклинить блок справа</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="toolbar-insert-before" type="button" data-toolbar-item data-toolbar-short-label="Влево" aria-label="Вклинить блок слева" data-icon-tooltip="Вклинить блок слева" data-shortcut="Ctrl+Q"><!--ICON:insert-left--><span class="ui-label toolbar-visually-hidden" data-ui-label>Вклинить блок слева</span></button>
+   <span class="toolbar-group-caption" id="toolbar-group-create-caption">Создание</span>
+ </div>
+ <div class="toolbar-group toolbar-group-view" role="group" aria-label="Вид" data-toolbar-group="view">
+   <button class="toolbar-icon-btn icon-only toolbar-action toolbar-toggle" id="toggle-desc" type="button" data-toolbar-item data-toolbar-short-label="Описания" aria-pressed="false" aria-label="Раскрыть описание для блоков" data-icon-tooltip="Раскрыть описание для блоков"><!--ICON:edit--><span class="ui-label toolbar-visually-hidden" data-ui-label>Раскрыть описание для блоков</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action toolbar-toggle" id="toggle-stats" type="button" data-toolbar-item data-toolbar-short-label="Эффекты" aria-pressed="false" aria-label="Раскрыть эффекты" data-icon-tooltip="Раскрыть эффекты"><!--ICON:effect--><span class="ui-label toolbar-visually-hidden" data-ui-label>Раскрыть эффекты</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action toolbar-toggle" id="toggle-spoilers" type="button" data-toolbar-item data-toolbar-short-label="Спойлеры" aria-pressed="false" aria-label="Раскрыть спойлеры" data-icon-tooltip="Раскрыть спойлеры"><!--ICON:eye--><span class="ui-label toolbar-visually-hidden" data-ui-label>Раскрыть спойлеры</span></button>
+   <div class="help-dropdown">
+     <button class="toolbar-icon-btn icon-only toolbar-action" id="help-toggle" type="button" data-toolbar-item data-toolbar-short-label="Справка" aria-label="Справка" data-icon-tooltip="Справка"><!--ICON:info--><span class="ui-label toolbar-visually-hidden" data-ui-label>Справка</span></button>
+     <div class="dropdown-menu help-menu" id="help-menu"></div>
    </div>
+   <span class="toolbar-group-caption" id="toolbar-group-view-caption">Вид</span>
  </div>
- <div class="dropdown btn-settings">
-   <button class="dropdown-btn">⚙️ Настройки ▾</button>
-   <div class="dropdown-menu">
-     <button id="open-settings">📋 Критерии</button>
-     <button id="open-palette">🎨 Цветовая палитра</button>
-     <button id="open-other">🔧 Другое</button>
-     <button id="open-diagnostics">🔍 Проблемы</button>
-     <div class="sep"></div>
-     <button id="reset-data" class="menu-danger">🗑️ Сбросить данные</button>
+ <div class="toolbar-group toolbar-group-hidden" role="group" aria-label="Скрываемые объекты" data-toolbar-group="hidden">
+   <button class="toolbar-icon-btn icon-only toolbar-action toolbar-toggle" id="toggle-conn-desc" type="button" data-toolbar-item data-toolbar-short-label="Связи" aria-pressed="false" aria-label="Раскрыть описание для связей" data-icon-tooltip="Раскрыть описание для связей"><!--ICON:add-connection--><span class="ui-label toolbar-visually-hidden" data-ui-label>Раскрыть описание для связей</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action toolbar-toggle" id="toggle-reqs" type="button" data-toolbar-item data-toolbar-short-label="Требования" aria-pressed="true" aria-label="Скрыть требования" data-icon-tooltip="Скрыть требования"><!--ICON:requirement--><span class="ui-label toolbar-visually-hidden" data-ui-label>Скрыть требования</span></button>
+   <button class="toolbar-icon-btn icon-only toolbar-action toolbar-toggle" id="toggle-achs" type="button" data-toolbar-item data-toolbar-short-label="Достижения" aria-pressed="true" aria-label="Скрыть достижения" data-icon-tooltip="Скрыть достижения"><!--ICON:achievement--><span class="ui-label toolbar-visually-hidden" data-ui-label>Скрыть достижения</span></button>
+   <span class="toolbar-group-caption" id="toolbar-group-hidden-caption">Объекты</span>
+ </div>
+ <div class="toolbar-group toolbar-group-walkthrough" role="group" aria-label="Прохождение" data-toolbar-group="walkthrough">
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="open-walkthrough" type="button" data-toolbar-item data-toolbar-short-label="Прохождение" aria-label="Режим прохождения" data-icon-tooltip="Режим прохождения"><!--ICON:walkthrough--><span class="ui-label toolbar-visually-hidden" data-ui-label>Режим прохождения</span></button>
+   <span class="toolbar-group-caption" id="toolbar-group-walkthrough-caption">Режим</span>
+ </div>
+ <div class="toolbar-group toolbar-group-end" role="group" aria-label="Команды" data-toolbar-group="end">
+   <div class="search-box">
+     <button class="search-toggle-btn toolbar-icon-btn icon-only toolbar-action" id="search-toggle" type="button" data-toolbar-item data-toolbar-short-label="Поиск" aria-label="Поиск" data-icon-tooltip="Поиск" data-shortcut="Ctrl+F" aria-expanded="false"><!--ICON:search--><span class="ui-label toolbar-visually-hidden" data-ui-label>Поиск</span></button>
+     <input id="search-input" type="text" class="hidden" aria-label="Поиск по графу">
+     <div class="search-suggestions" id="search-suggestions"></div>
    </div>
- </div>
- <button class="tool-btn-nobg" id="history-toggle" title="История">📜</button>
- <div class="help-dropdown" id="help-dropdown">
-   <button class="tool-btn-nobg" id="help-toggle" title="Справка">❓</button>
-   <div class="dropdown-menu help-menu" id="help-menu"></div>
- </div>
- <button class="tool-btn-nobg" id="open-walkthrough" title="Режим прохождения">▶️</button>
- <div class="search-box">
-   <button class="search-toggle-btn" id="search-toggle" title="Поиск">🔍</button>
-   <input id="search-input" type="text" class="hidden">
-   <div class="search-suggestions" id="search-suggestions"></div>
-   <button id="theme-toggle" class="theme-btn" title="Переключитьтему">☀️</button>
+   <button class="toolbar-icon-btn icon-only toolbar-action" id="toolbar-settings" type="button" data-toolbar-item data-toolbar-short-label="Настройки" aria-label="Настройки" data-icon-tooltip="Настройки" aria-expanded="false" aria-controls="settings-hub-panel"><!--ICON:settings--><span class="ui-label toolbar-visually-hidden" data-ui-label>Настройки</span></button>
+   <button id="theme-toggle" class="theme-btn toolbar-icon-btn icon-only toolbar-action" type="button" data-toolbar-item data-toolbar-short-label="Тема" aria-label="Переключить тему" data-icon-tooltip="Переключить тему"><!--ICON:theme--><span class="ui-label toolbar-visually-hidden" data-ui-label>Переключить тему</span></button>
+   <span class="toolbar-group-caption" id="toolbar-group-end-caption">Команды</span>
  </div>
 </div>
-<!-- Реальные кнопки экспорта/шаблонов (проблема 2): их обработчики и id сохранены,
-     но сами кнопки живут скрыто — доступ через модальные окна «Экспортировать как» и «Шаблоны». -->
+<div id="settings-hub-panel" class="settings-hub-panel panel-frame" role="dialog" aria-modal="false" aria-labelledby="settings-hub-title" hidden>
+ <div class="panel-frame-header settings-hub-header">
+  <h3 id="settings-hub-title" class="panel-frame-title panel-title-with-icon"><!--ICON:settings--><span class="ui-label" data-ui-label>Настройки</span></h3>
+  <button id="settings-hub-close" class="panel-close-x icon-only" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
+ </div>
+ <div class="panel-frame-body settings-hub-body">
+  <button id="open-settings" class="settings-hub-action" type="button" data-settings-target="settings-editor"><!--ICON:criteria--><span class="ui-label" data-ui-label>Критерии</span></button>
+  <button id="open-palette" class="settings-hub-action" type="button" data-settings-target="palette-panel"><!--ICON:palette--><span class="ui-label" data-ui-label>Цветовая палитра</span></button>
+  <button id="open-other" class="settings-hub-action" type="button" data-settings-target="other-panel"><!--ICON:settings--><span class="ui-label" data-ui-label>Другое</span></button>
+  <button id="open-diagnostics" class="settings-hub-action" type="button" data-settings-target="diagnostics-panel"><!--ICON:diagnostics--><span class="ui-label" data-ui-label>Проблемы</span></button>
+  <div class="settings-hub-separator" aria-hidden="true"></div>
+  <button id="reset-styles" class="settings-hub-action" type="button" data-settings-close="true"><!--ICON:restore--><span class="ui-label" data-ui-label>Сбросить стили</span></button>
+  <button id="reset-data" class="settings-hub-action menu-danger" type="button" data-settings-close="true"><!--ICON:delete--><span class="ui-label" data-ui-label>Сбросить данные</span></button>
+ </div>
+</div>
+<!-- Реальные кнопки экспорта/шаблонов: обработчики и id сохранены; кнопки скрыты,
+     доступ к ним идёт через модальные окна «Экспортировать как» и «Шаблоны». -->
 <div id="hidden-actions" style="display:none">
- <button id="export-png">🖼️ Экспорт PNG</button>
- <button id="export-jpeg">🖼️ Экспорт JPEG</button>
- <button id="export-svg">🖼️ Экспорт SVG</button>
- <button id="export-mermaid">📊 Экспорт Mermaid</button>
- <button id="export-graphml">🔗 Экспорт GraphML</button>
- <button id="export-twine">📖 Экспорт Twine</button>
- <button id="export-json-as">💾 Сохранить как…</button>
- <button id="preset-empty">📄 Новое: пустое дерево</button>
- <button id="preset-linear">📄 Пример: линейная история</button>
- <button id="preset-branching">📄 Пример: ветвление</button>
- <button id="preset-requirements">📄 Пример: с условиями</button>
+ <button id="export-png" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт PNG</span></button>
+ <button id="export-jpeg" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт JPEG</span></button>
+ <button id="export-svg" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт SVG</span></button>
+ <button id="export-mermaid" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт Mermaid</span></button>
+ <button id="export-graphml" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт GraphML</span></button>
+ <button id="export-twine" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт Twine</span></button>
+ <button id="export-xlsx" type="button"><!--ICON:export--><span class="ui-label" data-ui-label>Экспорт XLSX</span></button>
+ <button id="export-json-as" type="button"><!--ICON:save--><span class="ui-label" data-ui-label>Сохранить как…</span></button>
+ <button id="preset-empty" type="button"><!--ICON:file-new--><span class="ui-label" data-ui-label>Новое: пустое дерево</span></button>
+ <button id="preset-linear" type="button"><!--ICON:file-new--><span class="ui-label" data-ui-label>Пример: линейная история</span></button>
+ <button id="preset-branching" type="button"><!--ICON:file-new--><span class="ui-label" data-ui-label>Пример: ветвление</span></button>
+ <button id="preset-requirements" type="button"><!--ICON:file-new--><span class="ui-label" data-ui-label>Пример: с условиями</span></button>
  <div id="user-presets-host"></div>
 </div>
 <div id="canvas" class="canvas">
  <svg id="svg"><g id="viewport"></g></svg>
 </div>
-<div id="node-editor" class="editor-panel" style="display:none">
- <h3><span id="t-node-editor-title">Блок</span> (ID:<span id="node-id-display"></span>)</h3>
- <label class="sp-check-row">
-   <input type="checkbox" id="node-sp"><span id="t-node-sp">Второстепенное событие</span>
- </label>
- <label><span id="t-node-title-lbl">Заголовок:</span><input id="node-title" type="text"></label>
- <label><span id="t-node-desc-lbl">Описание:</span><textarea id="node-desc" rows="4"></textarea></label>
- <label><span id="t-node-chapter-lbl">Глава:</span><input id="node-chapter" type="text"></label>
- <div class="separator"></div>
- <label style="font-weight:700;font-size:13px;margin:10px 0 4px;display:block" id="t-node-reqs-lbl">Требования:</label>
- <div id="node-req-list"></div>
- <button id="add-node-req">+ Добавить требование</button>
- <div class="separator"></div>
- <label style="font-weight:700;font-size:13px" id="t-node-achs-lbl">Достижения:</label>
- <div id="node-ach-list" style="margin:8px 0"></div>
- <button id="add-node-ach" style="padding:7px 12px;border-radius:6px;border:1px solid #3d4570;background:#7c3aed;color:#fff;cursor:pointer;font-size:13px;font-weight:600">+ Добавить достижение</button>
- <div class="editor-actions">
-   <button id="delete-node" class="btn-danger">Удалить блок</button>
+<div id="editor-modal-overlay" class="editor-modal-overlay" hidden aria-hidden="true"></div>
+<div id="node-editor" class="editor-panel editor-panel-fixed-actions panel-frame inspector-panel" style="display:none" data-inspector-kind="node" data-inspector-intent="closed" role="region" aria-labelledby="t-node-editor-title">
+ <div class="panel-frame-header inspector-header">
+   <h3 class="panel-frame-title panel-title-with-icon"><!--ICON:edit--><span><span id="t-node-editor-title">Блок</span> <span class="panel-frame-meta">ID:<span id="node-id-display"></span></span></span></h3>
+   <button class="icon-only inspector-window-toggle" data-inspector-window-toggle type="button" aria-label="Открыть редактор блока в оконном режиме" data-icon-tooltip="Открыть редактор блока в оконном режиме"><!--ICON:float--></button>
+ </div>
+ <div class="inspector-pair-tabs" role="tablist" aria-label="Редакторы выбора">
+   <button type="button" class="inspector-pair-tab" data-inspector-target="node-editor" role="tab" aria-controls="node-editor"><!--ICON:edit--><span class="inspector-pair-label">Блок</span></button>
+   <button type="button" class="inspector-pair-tab" data-inspector-target="conn-editor" role="tab" aria-controls="conn-editor"><!--ICON:add-connection--><span class="inspector-pair-label">Связь</span></button>
+ </div>
+ <div class="editor-panel-scroll-body panel-frame-body inspector-body">
+   <section class="inspector-section inspector-section-main" aria-labelledby="node-section-main-title">
+     <h4 id="node-section-main-title" class="inspector-section-title">Основная информация</h4>
+     <label><span id="t-node-title-lbl">Заголовок:</span><input id="node-title" type="text"></label>
+     <label><span id="t-node-desc-lbl">Описание:</span><textarea id="node-desc" rows="3"></textarea></label>
+     <div class="inspector-context-fields">
+       <label class="inspector-chapter-field"><span id="t-node-chapter-lbl">Глава:</span><input id="node-chapter" type="text"></label>
+       <label class="sp-check-row">
+         <input type="checkbox" id="node-sp"><span id="t-node-sp">Второстепенное событие</span>
+       </label>
+     </div>
+   </section>
+   <section class="inspector-section inspector-action-section" aria-labelledby="t-node-reqs-lbl">
+     <div class="inspector-section-head"><h4 id="t-node-reqs-lbl" class="inspector-section-title">Требования</h4></div>
+     <div id="node-req-list"></div>
+     <button id="add-node-req" type="button"><!--ICON:requirement--><span class="ui-label" data-ui-label>Добавить требование</span></button>
+   </section>
+   <section class="inspector-section inspector-action-section" aria-labelledby="t-node-achs-lbl">
+     <div class="inspector-section-head"><h4 id="t-node-achs-lbl" class="inspector-section-title">Достижения</h4></div>
+     <div id="node-ach-list"></div>
+     <button id="add-node-ach" type="button"><!--ICON:achievement--><span class="ui-label" data-ui-label>Добавить достижение</span></button>
+   </section>
+   <section class="inspector-section inspector-effects-summary-section" aria-label="Панель эффектов">
+     <div class="inspector-effects-summary-head">
+       <button id="node-effects-toggle" class="node-effects-toggle inspector-effects-open" type="button" aria-expanded="false" aria-controls="node-effects-panel"></button>
+     </div>
+     <div id="node-effects-panel" class="node-effects-panel" hidden></div>
+   </section>
+   <details class="inspector-section inspector-advanced">
+     <summary>Дополнительные данные</summary>
+     <dl class="inspector-meta-list">
+       <div><dt>ID</dt><dd id="node-meta-id">—</dd></div>
+       <div><dt>Позиция</dt><dd id="node-meta-position">—</dd></div>
+       <div><dt>Тип</dt><dd id="node-meta-type">—</dd></div>
+     </dl>
+   </details>
+ </div>
+ <div class="editor-actions editor-panel-actions panel-fixed-actions panel-frame-actions">
+   <button id="delete-node" class="btn-danger ui-destructive">Удалить блок</button>
    <button id="close-editor">Закрыть</button>
  </div>
 </div>
-<div id="conn-editor" class="editor-panel" style="display:none">
- <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
-   <h3 style="margin:0" id="conn-editor-title">Связь(Вариант→Эффект)</h3>
-   <div id="conn-nav" style="display:flex;align-items:center;gap:4px;opacity:0;pointer-events:none">
-     <button id="conn-prev" title="Предыдущаясвязь" style="padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">‹</button>
-     <span id="conn-counter" style="font-size:12px;opacity:.7;white-space:nowrap;min-width:36px;text-align:center">1 /1</span>
-     <button id="conn-next" title="Следующаясвязь" style="padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">›</button>
-     <button id="conn-move-up" title="Выше" style="margin-left:6px;padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">↑</button>
-     <button id="conn-move-down" title="Ниже" style="padding:2px 8px;border-radius:4px;border:1px solid #3d4570;background:#2e3556;color:#f2f0e9;cursor:pointer;font-size:14px;line-height:1">↓</button>
+<div id="conn-editor" class="editor-panel editor-panel-fixed-actions panel-frame inspector-panel" style="display:none" data-inspector-kind="connection" data-inspector-intent="closed" role="region" aria-labelledby="conn-editor-title">
+ <div class="panel-frame-header inspector-header">
+   <div class="inspector-title-stack">
+     <h3 class="panel-frame-title panel-title-with-icon"><!--ICON:add-connection--><span id="conn-editor-title">Связь</span></h3>
+     <div id="conn-editor-context" class="inspector-context-line">— → —</div>
+   </div>
+   <div class="inspector-header-actions">
+     <div id="conn-nav" class="inspector-conn-controls" style="opacity:0;pointer-events:none">
+       <div class="inspector-conn-nav" aria-label="Навигация между связями">
+         <button id="conn-prev" class="icon-only conn-nav-icon conn-nav-prev" type="button" aria-label="Предыдущая связь" data-icon-tooltip="Предыдущая связь"><!--ICON:nav-prev--></button>
+         <span id="conn-counter" class="inspector-conn-counter">1 /1</span>
+         <button id="conn-next" class="icon-only conn-nav-icon conn-nav-next" type="button" aria-label="Следующая связь" data-icon-tooltip="Следующая связь"><!--ICON:nav-next--></button>
+       </div>
+       <div class="inspector-conn-reorder" aria-label="Порядок текущей связи">
+         <button id="conn-move-up" class="icon-only conn-reorder-icon" type="button" aria-label="Перенести связь выше" data-icon-tooltip="Перенести связь выше"><!--ICON:expand--></button>
+         <button id="conn-move-down" class="icon-only conn-reorder-icon" type="button" aria-label="Перенести связь ниже" data-icon-tooltip="Перенести связь ниже"><!--ICON:collapse--></button>
+       </div>
+     </div>
+     <button class="icon-only inspector-window-toggle" data-inspector-window-toggle type="button" aria-label="Открыть редактор связи в оконном режиме" data-icon-tooltip="Открыть редактор связи в оконном режиме"><!--ICON:float--></button>
    </div>
  </div>
- <label><span id="t-conn-label1-lbl">Вариант:</span><input id="conn-label1" type="text"></label>
- <div class="separator"></div>
- <label style="font-weight:700;font-size:13px;margin:10px 0 4px;display:block" id="t-conn-reqs-lbl">Требования:</label>
- <div id="conn-req-list"></div>
- <button id="add-conn-req">+ Добавить требование</button>
- <div class="separator"></div>
- <label id="t-conn-effs-lbl">Эффекты:</label>
- <div id="stat-effects-list"></div>
- <button id="add-stat-effect">+ Добавить эффект</button>
- <div class="editor-actions">
-   <button id="delete-conn" class="btn-danger">Удалить связь</button>
+ <div class="inspector-pair-tabs" role="tablist" aria-label="Редакторы выбора">
+   <button type="button" class="inspector-pair-tab" data-inspector-target="node-editor" role="tab" aria-controls="node-editor"><!--ICON:edit--><span class="inspector-pair-label">Блок</span></button>
+   <button type="button" class="inspector-pair-tab" data-inspector-target="conn-editor" role="tab" aria-controls="conn-editor"><!--ICON:add-connection--><span class="inspector-pair-label">Связь</span></button>
+ </div>
+ <div class="editor-panel-scroll-body panel-frame-body inspector-body">
+   <section class="inspector-section inspector-section-main" aria-labelledby="conn-section-main-title">
+     <h4 id="conn-section-main-title" class="inspector-section-title">Основная информация</h4>
+     <label><span id="t-conn-label1-lbl">Вариант:</span><input id="conn-label1" type="text"></label>
+     <label class="conn-description-field"><span id="t-conn-description-lbl">Описание варианта:</span><textarea id="conn-description" rows="3"></textarea></label>
+     <div class="inspector-connection-meta" aria-label="Метаданные связи">
+       <span><strong>Порядок</strong><b id="conn-order-display">—</b></span>
+       <span><strong>Тип</strong><b id="conn-type-display">—</b></span>
+     </div>
+   </section>
+   <section class="inspector-section inspector-action-section" aria-labelledby="t-conn-reqs-lbl">
+     <h4 id="t-conn-reqs-lbl" class="inspector-section-title">Требования</h4>
+     <div id="conn-req-list"></div>
+     <button id="add-conn-req" type="button"><!--ICON:requirement--><span class="ui-label" data-ui-label>Добавить требование</span></button>
+   </section>
+   <section class="inspector-section inspector-action-section" aria-labelledby="t-conn-effs-lbl">
+     <h4 id="t-conn-effs-lbl" class="inspector-section-title">Эффекты</h4>
+     <div id="stat-effects-list"></div>
+     <button id="add-stat-effect" type="button"><!--ICON:effect--><span class="ui-label" data-ui-label>Добавить эффект</span></button>
+   </section>
+   <details class="inspector-section inspector-advanced">
+     <summary>Условные данные</summary>
+     <dl class="inspector-meta-list">
+       <div><dt>ID</dt><dd id="conn-meta-id">—</dd></div>
+       <div><dt>Маршрут</dt><dd id="conn-meta-route">—</dd></div>
+       <div><dt>Порядок</dt><dd id="conn-meta-order">—</dd></div>
+     </dl>
+   </details>
+ </div>
+ <div class="editor-actions editor-panel-actions panel-fixed-actions panel-frame-actions">
+   <button id="delete-conn" class="btn-danger ui-destructive">Удалить связь</button>
    <button id="close-conn">Закрыть</button>
  </div>
 </div>
-<div id="settings-editor" class="editor-panel settings-editor-panel" style="display:none">
- <h3 id="t-settings-title">Критерии глав</h3>
- <label><span id="t-settings-chapter-lbl">Глава:</span><select id="settings-chapter"></select></label>
- <div id="settings-schema-list"></div>
- <div class="editor-actions">
-   <button id="add-settings-category">+ Добавить эффект</button>
-   <button id="settings-pick-effects">Выбрать существующие эффекты</button>
-   <button id="save-settings" class="btn-save">Сохранить</button>
-   <button id="close-settings">Закрыть</button>
+<div id="utility-stack-tabs" class="utility-stack-tabs" role="tablist" aria-label="Вспомогательные панели" hidden></div>
+<div id="settings-editor" class="editor-panel settings-editor-panel panel-frame" style="display:none">
+ <div class="panel-frame-header settings-editor-header">
+   <h3 id="t-settings-title" class="settings-editor-title panel-frame-title panel-title-with-icon"><!--ICON:criteria--><span class="ui-label" data-ui-label>Критерии глав</span></h3>
+   <button class="panel-close-x icon-only" id="close-settings" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
+ </div>
+ <div class="panel-frame-body settings-editor-body">
+   <label class="settings-editor-chapter"><span id="t-settings-chapter-lbl">Глава:</span><select id="settings-chapter"></select></label>
+   <section class="settings-effects-section" aria-labelledby="settings-effects-title">
+     <h4 id="settings-effects-title" class="settings-section-title">Эффекты</h4>
+     <div id="settings-schema-list" class="settings-schema-scroll panel-scroll-body"></div>
+   </section>
+ </div>
+ <div class="editor-actions settings-editor-actions panel-fixed-actions panel-frame-actions">
+   <button id="add-settings-category" type="button"><!--ICON:effect--><span class="ui-label" data-ui-label>Добавить эффект</span></button>
+   <button id="settings-pick-effects" type="button">Выбрать существующие эффекты</button>
+   <button id="save-settings" class="btn-save" type="button">Сохранить</button>
  </div>
 </div>
-<div class="palette-panel" id="palette-panel">
- <div class="panel-head">
-   <h3 style="margin:0" id="t-palette-title">🎨 Цветовая палитра</h3>
-   <div style="display:flex;align-items:center;gap:8px">
-     <span style="font-size:12px;opacity:.7" id="t-palette-theme-lbl">Тема:</span>
-     <button id="palette-theme-light" class="palette-theme-btn" style="padding:4px 10px;border-radius:6px;border:1.5px solid #ccc;cursor:pointer;font-size:12px;font-weight:700">☀️Светлая</button>
-     <button id="palette-theme-dark" class="palette-theme-btn" style="padding:4px 10px;border-radius:6px;border:1.5px solid #2e3556;cursor:pointer;font-size:12px;font-weight:700">🌙Тёмная</button>
-     <button class="palette-reset-btn" id="palette-reset" title="Сбросить тему">↺</button>
-     <button class="panel-close-x" id="palette-close" title="Закрыть">✕</button>
+<div class="palette-panel panel-frame" id="palette-panel">
+ <div class="panel-head panel-frame-header palette-panel-head">
+   <h3 id="t-palette-title" class="panel-title-with-icon palette-panel-title"><!--ICON:palette--><span class="ui-label" data-ui-label>Цветовая палитра</span></h3>
+   <div class="palette-head-actions">
+     <div class="palette-theme-controls" role="group" aria-labelledby="t-palette-theme-lbl">
+       <span class="visually-hidden" id="t-palette-theme-lbl">Тема:</span>
+       <button id="palette-theme-light" class="palette-theme-btn" type="button"><span class="ui-label" data-ui-label>Светлая</span></button>
+       <button id="palette-theme-dark" class="palette-theme-btn" type="button"><span class="ui-label" data-ui-label>Тёмная</span></button>
+     </div>
+     <button class="palette-reset-btn icon-only" id="palette-reset" type="button" aria-label="Сбросить тему" data-icon-tooltip="Сбросить тему"><!--ICON:restore--></button>
+     <button class="panel-close-x icon-only" id="palette-close" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
    </div>
  </div>
- <div id="palette-groups"></div>
+ <div id="palette-groups" class="panel-frame-body"></div>
 </div>
-<div class="other-settings-panel" id="other-panel">
- <div class="panel-head">
-   <h3 id="t-other-title" style="margin:0">🔧 Другое</h3>
-   <button class="panel-close-x" id="other-close" title="Закрыть">✕</button>
+<div class="other-settings-panel panel-frame" id="other-panel">
+ <div class="panel-head panel-frame-header">
+   <h3 id="t-other-title" style="margin:0" class="panel-title-with-icon"><!--ICON:settings--><span class="ui-label" data-ui-label>Другое</span></h3>
+   <button class="panel-close-x icon-only" id="other-close" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
  </div>
- <label class="check-row" id="row-hide-top">
-   <input type="checkbox" id="cb-hide-top"><span id="t-hide-top">Скрыть верхнюю часть блока</span>
- </label>
- <label class="check-row" id="row-hide-id">
-   <input type="checkbox" id="cb-hide-id"><span id="t-hide-id">Скрыть ID</span>
- </label>
- <label class="check-row" id="row-hide-btns">
-   <input type="checkbox" id="cb-hide-btns"><span id="t-hide-btns">Скрыть кнопки</span>
- </label>
- <div class="separator"></div>
- <h3 id="t-terms-title" style="font-size:14px;margin:8px 0 4px">📖 Термины проекта</h3>
- <div id="terms-list"></div>
- <div class="separator"></div>
- <h3 id="t-btn-texts-title" style="font-size:14px;margin:8px 0 4px">✏️ Текст кнопок</h3>
- <div id="btn-texts-list"></div>
-</div>
-<div class="diagnostics-panel" id="diagnostics-panel" style="display:none">
- <div class="panel-head">
-   <h3 style="margin:0" id="t-diag-head">🔍 Проблемы</h3>
-   <button class="panel-close-x" id="diagnostics-close" title="Закрыть">✕</button>
+ <div class="panel-frame-body">
+ <section class="other-group" data-other-group="block-display">
+   <button class="other-group-toggle" id="other-block-display-toggle" type="button" aria-expanded="false" aria-controls="other-block-display-content">
+     <span id="t-other-block-display-title" class="group-title-with-icon"><!--ICON:eye--><span class="ui-label" data-ui-label>Отображение блока</span></span>
+     <span class="other-group-chevron" aria-hidden="true"><!--ICON:collapse--></span>
+   </button>
+   <div class="other-group-content" id="other-block-display-content" hidden>
+     <label class="check-row" id="row-hide-top">
+       <input type="checkbox" id="cb-hide-top"><span id="t-hide-top">Скрыть верхнюю часть блока</span>
+     </label>
+     <label class="check-row" id="row-hide-id">
+       <input type="checkbox" id="cb-hide-id"><span id="t-hide-id">Скрыть ID</span>
+     </label>
+     <label class="check-row" id="row-hide-btns">
+       <input type="checkbox" id="cb-hide-btns"><span id="t-hide-btns">Скрыть кнопки</span>
+     </label>
+     <label class="check-row" id="row-center-desc">
+       <input type="checkbox" id="cb-center-desc" checked><span id="t-center-desc">Центрировать блок при раскрытии описания</span>
+     </label>
+   </div>
+ </section>
+ <section class="other-group" data-other-group="toolbar">
+   <button class="other-group-toggle" id="other-toolbar-toggle" type="button" aria-expanded="false" aria-controls="other-toolbar-content">
+     <span id="t-other-toolbar-title" class="group-title-with-icon"><!--ICON:settings--><span class="ui-label" data-ui-label>Верхняя панель</span></span>
+     <span class="other-group-chevron" aria-hidden="true"><!--ICON:collapse--></span>
+   </button>
+   <div class="other-group-content" id="other-toolbar-content" hidden>
+     <label class="check-row" id="row-toolbar-tool-name">
+       <input type="checkbox" id="cb-toolbar-tool-name" checked><span id="t-toolbar-tool-name-visible">Показывать название инструмента</span>
+     </label>
+     <label class="check-row" id="row-toolbar-labels">
+       <input type="checkbox" id="cb-toolbar-labels"><span id="t-toolbar-labels-visible">Показывать названия кнопок на верхней панели</span>
+     </label>
+     <label class="check-row" id="row-toolbar-group-captions">
+       <input type="checkbox" id="cb-toolbar-group-captions" checked><span id="t-toolbar-group-captions-visible">Показывать подписи групп верхней панели</span>
+     </label>
+   </div>
+ </section>
+ <section class="other-group" data-other-group="editor-panels">
+   <button class="other-group-toggle" id="other-editor-panels-toggle" type="button" aria-expanded="false" aria-controls="other-editor-panels-content">
+     <span id="t-other-editor-panels-title" class="group-title-with-icon"><!--ICON:float--><span class="ui-label" data-ui-label>Панели редактирования</span></span>
+     <span class="other-group-chevron" aria-hidden="true"><!--ICON:collapse--></span>
+   </button>
+   <div class="other-group-content" id="other-editor-panels-content" hidden>
+     <label class="check-row" id="row-editor-panels-modal">
+       <input type="checkbox" id="cb-editor-panels-modal"><span id="t-editor-panels-modal">Панели редактирования в окне</span>
+     </label>
+   </div>
+ </section>
+ <section class="other-group" data-other-group="zoom-control">
+   <button class="other-group-toggle" id="other-zoom-control-toggle" type="button" aria-expanded="false" aria-controls="other-zoom-control-content">
+     <span id="t-other-zoom-control-title" class="group-title-with-icon"><!--ICON:zoom-in--><span class="ui-label" data-ui-label>Управление масштабом</span></span>
+     <span class="other-group-chevron" aria-hidden="true"><!--ICON:collapse--></span>
+   </button>
+   <div class="other-group-content" id="other-zoom-control-content" hidden>
+     <fieldset class="zoom-setting-fieldset">
+       <legend id="t-zoom-control-view">Вид управления</legend>
+       <div class="zoom-mode-options">
+         <label><input type="radio" id="zoom-mode-slider" name="zoom-control-mode" value="slider" checked><span id="t-zoom-mode-slider">Ползунок</span></label>
+         <label><input type="radio" id="zoom-mode-buttons" name="zoom-control-mode" value="buttons"><span id="t-zoom-mode-buttons">Кнопки</span></label>
+       </div>
+     </fieldset>
+     <label class="check-row" id="row-zoom-control-visible">
+       <input type="checkbox" id="cb-zoom-control-visible" checked><span id="t-zoom-control-visible">Показывать управление масштабом</span>
+     </label>
+   </div>
+ </section>
+ <section class="other-group" data-other-group="terms">
+   <button class="other-group-toggle" id="other-terms-toggle" type="button" aria-expanded="false" aria-controls="other-terms-content">
+     <span id="t-terms-title" class="group-title-with-icon"><!--ICON:info--><span class="ui-label" data-ui-label>Термины проекта</span></span>
+     <span class="other-group-chevron" aria-hidden="true"><!--ICON:collapse--></span>
+   </button>
+   <div class="other-group-content" id="other-terms-content" hidden>
+     <div id="terms-list"></div>
+   </div>
+ </section>
+ <section class="other-group" data-other-group="button-texts">
+   <button class="other-group-toggle" id="other-button-texts-toggle" type="button" aria-expanded="false" aria-controls="other-button-texts-content">
+     <span id="t-btn-texts-title" class="group-title-with-icon"><!--ICON:edit--><span class="ui-label" data-ui-label>Текст кнопок</span></span>
+     <span class="other-group-chevron" aria-hidden="true"><!--ICON:collapse--></span>
+   </button>
+   <div class="other-group-content" id="other-button-texts-content" hidden>
+     <div id="btn-texts-list"></div>
+   </div>
+ </section>
  </div>
- <div id="diagnostics-content"></div>
 </div>
-<div class="walkthrough-panel" id="walkthrough-panel" style="display:none">
- <div class="panel-head">
-   <h3 id="t-walkthrough-title" style="margin:0">Режим прохождения</h3>
-   <button class="panel-close-x" id="walkthrough-close" title="Закрыть">✕</button>
+<div class="diagnostics-panel panel-frame" id="diagnostics-panel" style="display:none">
+ <div class="panel-head panel-frame-header">
+   <h3 style="margin:0" id="t-diag-head" class="panel-title-with-icon"><!--ICON:diagnostics--><span class="ui-label" data-ui-label>Проблемы</span></h3>
+   <div class="diagnostics-head-actions">
+     <span id="diagnostics-stale-badge" class="diagnostics-stale-badge" hidden>Данные изменились</span>
+     <button class="icon-only" id="diagnostics-refresh" type="button" aria-label="Пересчитать проблемы" data-icon-tooltip="Пересчитать проблемы"><!--ICON:restore--></button>
+     <button class="panel-close-x icon-only" id="diagnostics-close" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
+   </div>
  </div>
- <div id="walkthrough-content"></div>
+ <div id="diagnostics-content" class="panel-frame-body"></div>
 </div>
-<div id="minimap-container" title="Мини-картанавигации">
- <svg id="minimap-svg" xmlns="http://www.w3.org/2000/svg">
-   <g id="minimap-content"></g>
-   <rect id="minimap-viewport-rect" x="0" y="0" width="50" height="40"></rect>
- </svg>
+<div class="walkthrough-panel panel-frame" id="walkthrough-panel" style="display:none">
+ <div class="panel-head panel-frame-header">
+   <h3 id="t-walkthrough-title" style="margin:0" class="panel-title-with-icon"><!--ICON:walkthrough--><span class="ui-label" data-ui-label>Режим прохождения</span></h3>
+   <button class="panel-close-x icon-only" id="walkthrough-close" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
+ </div>
+ <div id="walkthrough-content" class="panel-frame-body"></div>
+</div>
+<div id="zoom-control" class="zoom-control" role="group" aria-label="Управление масштабом" data-mode="slider">
+ <span id="zoom-control-title" class="visually-hidden">Управление масштабом</span>
+ <output id="zoom-value" for="zoom-slider" aria-live="polite">100%</output>
+ <div class="zoom-slider-view">
+   <label id="zoom-slider-label" class="visually-hidden" for="zoom-slider">Масштаб</label>
+   <input id="zoom-slider" type="range" orient="vertical" min="0.05" max="6" step="0.05" value="1" aria-orientation="vertical" aria-label="Масштаб холста" aria-valuetext="100%">
+ </div>
+ <div class="zoom-buttons-view" hidden>
+   <button id="zoom-in" class="zoom-step-btn icon-only" type="button" aria-label="Увеличить масштаб" data-icon-tooltip="Увеличить масштаб"><!--ICON:zoom-in--></button>
+   <button id="zoom-out" class="zoom-step-btn icon-only" type="button" aria-label="Уменьшить масштаб" data-icon-tooltip="Уменьшить масштаб"><!--ICON:zoom-out--></button>
+ </div>
+</div>
+<div id="minimap-dock" class="minimap-dock">
+ <div id="minimap-container" role="region" aria-label="Мини-карта навигации" aria-hidden="true">
+   <div id="minimap-floating-header" class="minimap-panel-head">
+     <span id="minimap-title">Мини-карта навигации</span>
+     <button id="minimap-dock-back" class="minimap-head-btn icon-only" type="button" aria-label="Прикрепить карту обратно" data-icon-tooltip="Прикрепить карту обратно"><!--ICON:dock-bottom--></button>
+   </div>
+   <div id="minimap-map-area" class="minimap-map-area">
+     <svg id="minimap-svg" xmlns="http://www.w3.org/2000/svg" aria-label="Мини-карта навигации">
+       <g id="minimap-content"></g>
+       <rect id="minimap-viewport-rect" x="0" y="0" width="50" height="40" role="button" tabindex="0" aria-label="Текущая видимая область"></rect>
+     </svg>
+   </div>
+   <div class="minimap-resize-handle resize-n" data-resize-dir="n" role="separator" tabindex="0" aria-label="Изменить высоту мини-карты сверху"></div>
+   <div class="minimap-resize-handle resize-e" data-resize-dir="e" role="separator" tabindex="0" aria-label="Изменить ширину мини-карты справа"></div>
+   <div class="minimap-resize-handle resize-s" data-resize-dir="s" role="separator" tabindex="0" aria-label="Изменить высоту мини-карты снизу"></div>
+   <div class="minimap-resize-handle resize-w" data-resize-dir="w" role="separator" tabindex="0" aria-label="Изменить ширину мини-карты слева"></div>
+   <div class="minimap-resize-handle resize-ne" data-resize-dir="ne" role="separator" tabindex="0" aria-label="Изменить размер мини-карты сверху справа"></div>
+   <div class="minimap-resize-handle resize-se" data-resize-dir="se" role="separator" tabindex="0" aria-label="Изменить размер мини-карты снизу справа"></div>
+   <div class="minimap-resize-handle resize-sw" data-resize-dir="sw" role="separator" tabindex="0" aria-label="Изменить размер мини-карты снизу слева"></div>
+   <div class="minimap-resize-handle resize-nw" data-resize-dir="nw" role="separator" tabindex="0" aria-label="Изменить размер мини-карты сверху слева"></div>
+ </div>
+ <div id="minimap-node-tooltip" class="minimap-node-tooltip" role="tooltip" hidden></div>
+ <div class="minimap-dock-bridge" aria-hidden="true"></div>
+ <div class="minimap-dock-controls">
+   <button id="minimap-pin" class="minimap-control-btn minimap-pin icon-only" type="button" aria-pressed="false" aria-label="Закрепить мини-карту" data-icon-tooltip="Закрепить мини-карту"><!--ICON:pin--></button>
+   <button id="minimap-toggle" class="minimap-toggle icon-only" type="button" aria-expanded="false" aria-controls="minimap-container" aria-label="Отключить отображение мини-карты по наведению" aria-pressed="true" data-icon-tooltip="Отключить отображение мини-карты по наведению"><!--ICON:minimap--></button>
+   <button id="minimap-float" class="minimap-control-btn minimap-float icon-only" type="button" aria-label="Сделать карту плавающей" data-icon-tooltip="Сделать карту плавающей"><!--ICON:float--></button>
+ </div>
 </div>
 <div id="path-variants-panel">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-   <span style="font-size:13px;font-weight:700;color:#9aa3c7" id="path-variants-title">Пути до блока:</span>
-   <button id="path-variants-close" style="background:none;border:none;color:#6b74a0;cursor:pointer;font-size:16px;padding:0 4px">✕</button>
+   <span style="font-size:13px;font-weight:700;color:#9aa3c7" id="path-variants-title" class="panel-title-with-icon"><!--ICON:path--><span class="ui-label" data-ui-label>Пути до блока:</span></span>
+   <button id="path-variants-close" class="icon-only" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
  </div>
  <div id="path-variants-spinner" style="display:none;padding:20px;text-align:center;color:#9aa3c7">
    <span id="t-loading">Загрузка путей...</span>
  </div>
  <div id="path-variants-list"></div>
 </div>
-<div id="history-panel" class="history-panel">
- <div class="history-head">
-   <span id="t-history-title">История</span>
-   <button id="history-close" title="Закрыть">✕</button>
+<div id="history-panel" class="history-panel panel-frame">
+ <div class="history-head panel-frame-header">
+   <span id="t-history-title" class="panel-title-with-icon"><!--ICON:undo--><span class="ui-label" data-ui-label>История</span></span>
+   <button id="history-close" class="icon-only" type="button" aria-label="Закрыть" data-icon-tooltip="Закрыть"><!--ICON:close--></button>
  </div>
- <div id="history-list"></div>
+ <div id="history-list" class="panel-frame-body"></div>
 </div>
 <script type="application/json" id="preset-linear-data"><!--PRESET_LINEAR--></script>
 <script type="application/json" id="preset-branching-data"><!--PRESET_BRANCHING--></script>

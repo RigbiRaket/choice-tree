@@ -54,7 +54,7 @@ export function createColorSwatch(opts) {
   btn.type = 'button';
   btn.className = 'cp-swatch' + (opts.className ? ' ' + opts.className : '');
   btn.style.background = value;
-  btn.title = 'Выбрать цвет';
+  btn.dataset.tooltip = 'Выбрать цвет';
 
   const setValue = hex => {
     if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
@@ -91,7 +91,7 @@ export function createColorSwatch(opts) {
     const swWrap = document.createElement('div'); swWrap.className = 'cp-swatches';
     SWATCHES.forEach(c => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'cp-swatch-mini'; b.style.background = c; b.title = c;
+      b.type = 'button'; b.className = 'cp-swatch-mini'; b.style.background = c; b.dataset.tooltip = c;
       b.onclick = () => { ({ h, s, v } = hexToHsv(c)); sync(true); };
       swWrap.appendChild(b);
     });

@@ -5,7 +5,7 @@
 // formatVersion:1 и мигрируются на лету (реестр миграций — этап 3.2).
 
 export const TOOL_ID = 'decision-tree';
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 9;
 
 /**
  * Обернуть данные проекта в конверт текущей версии.

@@ -38,6 +38,7 @@ export class Connection {
     this.id=Date.now()+Math.random();
     this.from=fromId;this.to=toId;
     this.label1=label1;this.label2=label2;
+    this.description='';this.showDescription=false;
     this.isCustomLink=false;
     /** @type {Consequence[]} */
     this.consequences=[];

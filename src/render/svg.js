@@ -1,25 +1,107 @@
 // src/render/svg.js — SVG-рендеринг графа: render, renderChapterFrames, renderConnections, renderNodes
 import {S} from '../state.js';
 import {t} from '../i18n/ru.js';
-import {getNode,getInConns,getOutConns} from '../model/livegraph.js';
+import {getNode,getInConns,getInConnsOrdered,getOutConns} from '../model/livegraph.js';
 import {svgEl,measureText,getWrappedLines} from '../ui/dom.js';
 import {viewport} from '../ui/dom.js';
 import {getChapterColorsByIndex,getPaletteForTheme,getChapterNodePalette,_resolveNodeColor,DEFAULT_PALETTE_DARK,DEFAULT_PALETTE_LIGHT} from '../ui/palette.js';
 import {renderFieldsOnCanvas} from '../ui/nodefields.js';
-import {estimateConnUiMetrics} from './layout.js';
+import {estimateConnUiMetrics,getNodeConnectionAnchorY} from './layout.js';
+import {emitModelChange} from '../model/events.js';
 import {formatRequirements} from '../model/stats.js';
+import {hideNodeActionTooltip,setupNodeActionButton} from '../ui/nodetooltip.js';
+import {centerNodeInView} from '../ui/camera.js';
+import {createIcon} from '../ui/icons.js';
+
+const CROSS_CHAPTER_DASH='10 6';
+const CROSS_CHAPTER_FRAME_CLEARANCE=28;
+function svgIcon(name,{x=0,y=0,width=16,height=16,className='ui-icon'}={}){
+  const icon=createIcon(name,className);icon.setAttribute('x',String(x));icon.setAttribute('y',String(y));icon.setAttribute('width',String(width));icon.setAttribute('height',String(height));return icon;}
+
+function graphVisualColor(role){
+  const dark=S.isDarkMode;
+  if(role==='normal')return dark?'#929AB8':'#66708D';
+  if(role==='selected')return dark?'#5B6EFF':'#3F57D8';
+  if(role==='focus')return dark?'#72D94B':'#357F2A';
+  if(role==='valid')return dark?'#59D27A':'#2F7F45';
+  if(role==='invalid')return dark?'#E15A57':'#A53032';
+  if(role==='effects')return dark?'#65A9F5':'#2F6DB5';
+  if(role==='achievements')return dark?'#F0B84A':'#8A6118';
+  return dark?'#929AB8':'#66708D';}
+function appendArrowMarker(defs,id,color){
+  const marker=svgEl('marker',{id,viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'6',markerHeight:'6',orient:'auto-start-reverse'});
+  const path=svgEl('path',{d:'M 0 1 L 10 5 L 0 9 z',fill:color});
+  marker.appendChild(path);defs.appendChild(marker);return marker;}
+function syncProblemMarker(g,severity,selected){
+  g.classList.toggle('graph-problem-critical',severity==='critical');
+  g.classList.toggle('graph-problem-warning',severity==='warning');
+  g.classList.toggle('graph-problem-selected',!!selected);
+  const marker=g.querySelector('.node-problem-marker');
+  if(marker){marker.style.display=severity?'':'none';marker.dataset.severity=severity||'';}}
+export function syncGraphVisualStates(){
+  viewport.querySelectorAll('g.node-group').forEach(g=>{
+    const id=Number(g.dataset.nodeId);
+    const selected=String(S.selectedNodeId)===String(id);
+    const focused=String(S.graphKeyboardFocusNodeId)===String(id);
+    const severity=S.graphProblemSeverityByNodeId?.get(id)||S.graphProblemSeverityByNodeId?.get(String(id))||null;
+    g.classList.toggle('graph-selected',selected);
+    g.classList.toggle('graph-keyboard-focused',focused);
+    syncProblemMarker(g,severity,String(S.graphSelectedProblemNodeId)===String(id));});
+  viewport.querySelectorAll('.connection-group,.conn-ui-group').forEach(g=>{
+    const id=g.dataset.connId;
+    g.classList.toggle('graph-connection-selected',S._lastForceConnId!==null&&S._lastForceConnId!==undefined&&String(S._lastForceConnId)===String(id));
+    g.classList.toggle('graph-connection-keyboard-focused',S.graphKeyboardFocusConnId!==null&&S.graphKeyboardFocusConnId!==undefined&&String(S.graphKeyboardFocusConnId)===String(id));});}
+export function setGraphProblemVisualState(entries=[],selectedNodeId=null){
+  const map=new Map();
+  for(const entry of entries||[]){
+    if(!entry)continue;const id=entry.nodeId??entry.id;if(id===undefined||id===null)continue;
+    const severity=entry.severity==='critical'?'critical':'warning';
+    if(map.get(id)!=='critical')map.set(id,severity);}
+  S.graphProblemSeverityByNodeId=map;
+  S.graphSelectedProblemNodeId=selectedNodeId;
+  syncGraphVisualStates();}
+
+function appendConnectionVisualLayers(group,d,{sx=null,sy=null,ex=null,ey=null,cross=false}={}){
+  const selection=svgEl('path',{d,fill:'none','stroke-width':'8','stroke-linejoin':'round'});
+  selection.classList.add('connection-selection-route');
+  if(cross)selection.setAttribute('stroke-dasharray',CROSS_CHAPTER_DASH);
+  selection.style.display='none';selection.style.pointerEvents='none';group.appendChild(selection);
+  if([sx,sy,ex,ey].every(Number.isFinite)){
+    [[sx,sy],[ex,ey]].forEach(([cx,cy])=>{
+      const ring=svgEl('circle',{cx,cy,r:'7',fill:'none','stroke-width':'2.5'});
+      ring.classList.add('connection-focus-endpoint');ring.style.display='none';ring.style.pointerEvents='none';group.appendChild(ring);});}
+}
+function appendNodeVisualLayers(group,node,chapterColor){
+  const chapter=svgEl('rect',{x:'10',y:'3',width:Math.max(0,node.width-20),height:'3',rx:'1.5',fill:chapterColor});
+  chapter.classList.add('node-chapter-strip');chapter.style.display='none';chapter.style.pointerEvents='none';group.appendChild(chapter);
+  const route=svgEl('rect',{x:'4',y:'4',width:Math.max(0,node.width-8),height:Math.max(0,node.height-8),rx:'8',fill:'none','stroke-width':'2'});
+  route.classList.add('node-route-indicator');route.style.display='none';route.style.pointerEvents='none';group.appendChild(route);
+  const selection=svgEl('rect',{x:'-2',y:'-2',width:node.width+4,height:node.height+4,rx:'12',fill:'none','stroke-width':'2'});
+  selection.classList.add('node-selection-ring');selection.style.display='none';selection.style.pointerEvents='none';group.appendChild(selection);
+  const focus=svgEl('rect',{x:'-6',y:'-6',width:node.width+12,height:node.height+12,rx:'15',fill:'none','stroke-width':'2'});
+  focus.classList.add('node-focus-ring');focus.style.display='none';focus.style.pointerEvents='none';group.appendChild(focus);
+  const markerY=S.uiHideTop?8:42;
+  const problem=svgIcon('warning',{x:10,y:markerY,width:14,height:14,className:'ui-icon node-problem-marker'});
+  problem.style.display='none';problem.style.pointerEvents='none';problem.setAttribute('aria-hidden','true');group.appendChild(problem);
+  const routeWarning=svgIcon('warning',{x:30,y:markerY,width:14,height:14,className:'ui-icon node-route-warning'});
+  routeWarning.style.display='none';routeWarning.style.pointerEvents='none';routeWarning.setAttribute('aria-hidden','true');group.appendChild(routeWarning);
+}
 
 // Вызывается извне через S.fx.render
 export function render(toggleChapterCollapse,showPathVariants,_resetHighlightVisuals,scheduleMinimap,autoLayout,commitHistory,createChildNode,connectById,deleteNodeConfirm){
   S._connUIBounds=[];
+  hideNodeActionTooltip();
   viewport.innerHTML='';
   // DocumentFragment: одна вставка в DOM вместо сотен appendChild в живое дерево
   const frag=document.createDocumentFragment();
   const allCh=[...new Set(S.nodes.map(n=>n.chapter))];
   const defs=svgEl('defs');
-  const marker=svgEl('marker',{id:'arrow',viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'6',markerHeight:'6',orient:'auto-start-reverse'});
-  const arrowP=svgEl('path',{d:'M 0 1 L 10 5 L 0 9 z',fill:S.isDarkMode?'#aaa':'#444'});
-  marker.appendChild(arrowP);defs.appendChild(marker);frag.appendChild(defs);
+  appendArrowMarker(defs,'arrow',S.isDarkMode?'#aaa':'#444');
+  appendArrowMarker(defs,'arrow-valid',graphVisualColor('valid'));
+  appendArrowMarker(defs,'arrow-invalid',graphVisualColor('invalid'));
+  appendArrowMarker(defs,'arrow-effects',graphVisualColor('effects'));
+  appendArrowMarker(defs,'arrow-achievements',graphVisualColor('achievements'));
+  frag.appendChild(defs);
   const connUiGroups=[];
   renderConnections(frag,connUiGroups,autoLayout);
   renderChapterFrames(allCh,frag,toggleChapterCollapse);
@@ -31,6 +113,7 @@ export function render(toggleChapterCollapse,showPathVariants,_resetHighlightVis
     showPathVariants(S.selectedNodeId,S._lastForceConnId||null);
     S._suppressNavReset=false;}else {
     _resetHighlightVisuals();}
+  syncGraphVisualStates();
   scheduleMinimap();}
 
 function renderChapterFrames(allCh,frag,toggleChapterCollapse){
@@ -58,9 +141,9 @@ function renderChapterFrames(allCh,frag,toggleChapterCollapse){
     if(!m.count)return;
     const clr=getChapterColorsByIndex(chName,allCh),pad=40;
     const x=m.minX-pad,y=m.minY-pad-20,w=(m.maxX-m.minX)+pad*2,h=(m.maxY-m.minY)+pad*2+20;
-    const g=svgEl('g');
+    const g=svgEl('g');g.classList.add('chapter-frame-group');g.dataset.chapter=chName;
     const fr=svgEl('rect',{x,y,width:w,height:h,rx:'14',fill:clr.bg,stroke:clr.border,'stroke-width':'2.5','stroke-dasharray':'6 4'});
-    g.appendChild(fr);
+    fr.classList.add('chapter-frame');g.appendChild(fr);
     const maxBadgeW=Math.min(w-40,Math.max(chName.length*9+24,110));
     const tBadge=svgEl('rect',{x:x+20,y:y-14,width:maxBadgeW,height:'28',rx:'6',fill:clr.border});
     g.appendChild(tBadge);
@@ -75,10 +158,9 @@ function renderChapterFrames(allCh,frag,toggleChapterCollapse){
     const cbColor=isCollapsed?'#6ee73a':clr.border;
     const cbFill=isCollapsed?'rgba(52,211,153,0.25)':`${clr.border.replace(/,[^,)]+\)$/,',0.2)')}`;
     const cbBg=svgEl('rect',{x:cbX,y:y-14,width:'28',height:'28',rx:'6',fill:cbFill,stroke:cbColor,'stroke-width':'1.5'});
-    const cbTxt=svgEl('text',{x:cbX+14,y:y+4,'text-anchor':'middle','font-size':'16','font-weight':'bold',fill:cbColor});
-    cbTxt.textContent=isCollapsed?'+':'−';
-    colBtn.appendChild(cbBg);colBtn.appendChild(cbTxt);
-    colBtn.addEventListener('click',e=>{e.stopPropagation();toggleChapterCollapse(chName);});
+    const cbIcon=svgIcon(isCollapsed?'collapse':'expand',{x:cbX+6,y:y-8,width:16,height:16,className:'ui-icon chapter-collapse-icon'});cbIcon.style.color=cbColor;
+    colBtn.appendChild(cbBg);colBtn.appendChild(cbIcon);
+    setupNodeActionButton(colBtn,{label:t(isCollapsed?'chapterExpand':'chapterCollapse'),expanded:!isCollapsed,onActivate:()=>toggleChapterCollapse(chName)});
     g.appendChild(colBtn);
     if(isCollapsed){
       const collBtn=svgEl('g');collBtn.classList.add('collapsed-chapter-btn');
@@ -97,6 +179,17 @@ function renderConnections(frag,connUiGroups,autoLayout){
   const host=frag||viewport;
   const uiHost=connUiGroups||[];
   const pairMap=new Map();
+  const incomingRank=new Map();
+  S.nodes.forEach(node=>getInConnsOrdered(node.id).forEach((conn,index)=>incomingRank.set(conn.id,index)));
+  // Геометрия рамок по блокам нужна до отрисовки самих рамок: длинная глава
+  // может продолжиться через несколько колонок и накрыть чужую ветку. Межглавная
+  // стрелка в таком случае обязана сначала выйти из рамки источника по вертикали.
+  const chapterNodeBounds=new Map();
+  S.nodes.forEach(n=>{
+    let b=chapterNodeBounds.get(n.chapter);
+    if(!b){b={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity};chapterNodeBounds.set(n.chapter,b);}
+    b.x0=Math.min(b.x0,n.x-40);b.x1=Math.max(b.x1,n.x+n.width+40);
+    b.y0=Math.min(b.y0,n.y-60);b.y1=Math.max(b.y1,n.y+n.height+40);});
   // Межглавные связи со свёрнутой главой (Проблемы4 п.8): не пропадают,
   // а рисуются пунктиром до плашки свёрнутой главы — иначе блоки соседней
   // главы «левитируют» без входящих стрелок
@@ -136,11 +229,13 @@ function renderConnections(frag,connUiGroups,autoLayout){
       const c=centerOf(collapsedCh);
       const vx=frCol?visible.x:visible.x+visible.width;
       const vy=visible.y+Math.max(visible.height,46)/2;
-      const g=svgEl('g');g.classList.add('connection-group');g.dataset.connId=String(conn.id);
+      const g=svgEl('g');g.classList.add('connection-group');g.dataset.connId=String(conn.id);g.dataset.cross='1';
       const d=frCol
         ?`M ${c.x},${c.y}L ${(c.x+vx)/2},${c.y}L ${(c.x+vx)/2},${vy}L ${vx},${vy}`
         :`M ${vx},${vy}L ${(vx+c.x)/2},${vy}L ${(vx+c.x)/2},${c.y}L ${c.x},${c.y}`;
-      const p=svgEl('path',{d,stroke:S.isDarkMode?'#6b74a0':'#9aa3c7','stroke-width':'2.5','stroke-dasharray':'8 5','stroke-linejoin':'round',fill:'none','marker-end':'url(#arrow)'});
+      const p=svgEl('path',{d,stroke:S.isDarkMode?'#6b74a0':'#9aa3c7','stroke-width':'2.5','stroke-dasharray':CROSS_CHAPTER_DASH,'stroke-linejoin':'round',fill:'none','marker-end':'url(#arrow)'});
+      p.classList.add('connection-line');p.dataset.baseStroke=S.isDarkMode?'#6b74a0':'#9aa3c7';p.dataset.baseWidth='2.5';p.dataset.baseDash=CROSS_CHAPTER_DASH;p.dataset.baseMarker='url(#arrow)';
+      appendConnectionVisualLayers(g,d,{sx:frCol?c.x:vx,sy:frCol?c.y:vy,ex:frCol?vx:c.x,ey:frCol?vy:c.y,cross:true});
       g.appendChild(p);
       host.appendChild(g);});}
   const uniqueXs=[...new Set(S.nodes.map(n=>n.x))].sort((a,b)=>a-b);
@@ -150,16 +245,21 @@ function renderConnections(frag,connUiGroups,autoLayout){
     return best;};
   const allBundles=[];
   pairMap.forEach((conns)=>{
+    conns.sort((a,b)=>(incomingRank.get(a.id)??0)-(incomingRank.get(b.id)??0));
     const from=getNode(conns[0].from),to=getNode(conns[0].to);
-    const sx0=from.x+from.width,sy0=from.y+46+(from.height-46)/2,ex0=to.x,ey0=to.y+46+(to.height-46)/2;
+    const sx0=from.x+from.width,sy0=getNodeConnectionAnchorY(from),ex0=to.x,ey0=getNodeConnectionAnchorY(to);
     const fromCol=colIndex(from.x),toCol=colIndex(to.x);
     const isBackwards=toCol<=fromCol;
     const isAdjacent=!isBackwards &&(toCol===fromCol+1);
-    const isCustomOrSkipping=!isAdjacent;
+    const fromFrame=chapterNodeBounds.get(from.chapter);
+    const needsChapterBypass=from.chapter!==to.chapter&&fromFrame&&fromFrame.x1>ex0-10;
+    const isCustomOrSkipping=!isAdjacent||needsChapterBypass;
     const connData=conns.map(conn=>{
       const m=estimateConnUiMetrics(conn);
-      return{conn,topOffset:m.topOffset,bottomOffset:m.bottomOffset,uiHeight:m.uiHeight,validEffs:m.validEffs,groupedStats:m.groupedStats,uiWidth:m.uiWidth,rowY:0};});
-    allBundles.push({conns,from,to,sx0,sy0,ex0,ey0,connData,isCustomOrSkipping,isBackwards,fromCol,toCol,lane:0});});
+      return{conn,topOffset:m.topOffset,bottomOffset:m.bottomOffset,uiHeight:m.uiHeight,validEffs:m.validEffs,groupedStats:m.groupedStats,descriptionLines:m.descriptionLines,descriptionTop:m.descriptionTop,descriptionHeight:m.descriptionHeight,statsTop:m.statsTop,uiWidth:m.uiWidth,rowY:0};});
+    const targetRank=Math.min(...conns.map(c=>incomingRank.get(c.id)??0));
+    const hasExplicitOrder=conns.some(c=>typeof c.order==='number');
+    allBundles.push({conns,from,to,sx0,sy0,ex0,ey0,connData,isCustomOrSkipping,isBackwards,needsChapterBypass,fromCol,toCol,lane:0,targetRank,hasExplicitOrder});});
   const STACK_GAP=20;
   // Высота элемента стека — с учётом topOffset (чип требований поднимает верх, П6 v3 п.1)
   const layoutH=d=>d.bottomOffset-d.topOffset;
@@ -189,11 +289,12 @@ function renderConnections(frag,connUiGroups,autoLayout){
     // грани блока-источника, шаг сжимается так, чтобы даже 10+ стрелок остались
     // в пределах высоты блока и не сливались в одну точку
     const fh=Math.max(bundles[0].from.height||100,60);
-    const exitStep=n>1?Math.min(14,Math.max(7,(fh-28)/n)):0;
+    const exitStep=n>1?Math.min(22,Math.max(8,(fh-34)/(n-1))):0;
     bundles.forEach((b,i)=>{
-      b.lane=i;
-      b._nFrom=n;
-      b.leaveYOff=n>1?(i-(n-1)/2)*exitStep:0;});
+      b.lane=i;b._nFrom=n;
+      b.leaveYOff=n>1?(i-(n-1)/2)*exitStep:0;
+      b.sourceLaneDepth=34+i*18;
+      b.connData.forEach(d=>{d.leaveYOff=b.leaveYOff;d.sourceLaneDepth=b.sourceLaneDepth;});});
     for(let i=1;i<bundles.length;i++){
       const prev=bundles[i-1],cur=bundles[i];
       if(!prev.isCustomOrSkipping||!cur.isCustomOrSkipping)continue;
@@ -209,17 +310,21 @@ function renderConnections(frag,connUiGroups,autoLayout){
   allBundles.forEach(b=>{
     const k=b.to.id;if(!toGroups.has(k))toGroups.set(k,[]);toGroups.get(k).push(b);});
   toGroups.forEach(bundles=>{
+    const explicit=bundles.some(b=>b.hasExplicitOrder);
     bundles.sort((a,b)=>{
+      if(explicit&&a.targetRank!==b.targetRank)return a.targetRank-b.targetRank;
       const dy=(a.sy0)-(b.sy0);if(Math.abs(dy)>1)return dy;
       return (a.from.id||0)-(b.from.id||0);});
     const n=bundles.length;
     // Веер входов (кр.2): все стрелки входят в ЛЕВУЮ грань, распределяясь по её
     // высоте — при множестве входящих с разных сторон точки входа различимы
     const th=Math.max(bundles[0].to.height||100,60);
-    const enterStep=n>1?Math.min(14,Math.max(7,(th-28)/n)):0;
+    const enterStep=n>1?Math.min(22,Math.max(8,(th-34)/(n-1))):0;
     bundles.forEach((b,i)=>{
-      b._toLane=i;
-      b.enterYOff=n>1?(i-(n-1)/2)*enterStep:0;});});
+      b._toLane=i;b._nTo=n;b.bundleColorIndex=i;
+      b.enterYOff=n>1?(i-(n-1)/2)*enterStep:0;
+      b.targetLaneDepth=52+i*24;
+      b.connData.forEach(d=>{d.enterYOff=b.enterYOff;d.targetLaneDepth=b.targetLaneDepth;});});});
   const UI_PAD=16;
   allBundles.forEach(b=>{
     b.connData.forEach(d=>{d._sx=b.sx0;d._ex=b.ex0;d._fromId=b.from.id;d._toId=b.to.id;});});
@@ -246,6 +351,17 @@ function renderConnections(frag,connUiGroups,autoLayout){
     const curMid=(Math.min(...b.connData.map(d=>d.rowY+d.topOffset))+Math.max(...b.connData.map(d=>d.rowY+d.bottomOffset)))/2;
     const dy=b._idealMid-curMid;
     if(Math.abs(dy)>0.5){shiftBundle(b,dy);reLockRel(b);}});
+  // Явный order управляет не только навигацией, но и вертикальным порядком
+  // плашек у общей цели. До первого ручного перемещения сохраняется прежняя
+  // естественная геометрия; undo поэтому возвращает исходные координаты.
+  toGroups.forEach(bundles=>{
+    if(!bundles.some(b=>b.hasExplicitOrder))return;
+    const sorted=[...bundles].sort((a,b)=>a.targetRank-b.targetRank);
+    const gap=20;
+    const heights=sorted.map(b=>{const box=getBundleBox(b);return box.y1-box.y0;});
+    const total=heights.reduce((sum,h)=>sum+h,0)+gap*Math.max(0,sorted.length-1);
+    let cursor=sorted[0].ey0-total/2;
+    sorted.forEach((b,i)=>{const box=getBundleBox(b);shiftBundle(b,cursor-box.y0);reLockRel(b);cursor+=heights[i]+gap;});});
   // Проблемы9.2 п.1: стопки РАЗНЫХ пар от одного источника (31→33 и 31→34 на last3)
   // перемежались — разводка выше работает только для custom/skipping, а обычные
   // (adjacent) пары после центрирования могли лечь друг на друга. Разводим их
@@ -302,8 +418,16 @@ function renderConnections(frag,connUiGroups,autoLayout){
       claimBand(Math.min(forkX,mergeX),Math.max(forkX,mergeX),d.rowY,Math.max(22,layoutH(d)/2+6));});});
   allBundles.forEach(be=>{
     if(!be.isCustomOrSkipping)return;
-    const{from,to,sx0,sy0,ex0,ey0,connData,isBackwards}=be;
-    const corridorMinX=Math.min(sx0,ex0),corridorMaxX=Math.max(sx0,ex0);
+    const{from,to,sx0,sy0,ex0,ey0,connData,isBackwards,needsChapterBypass}=be;
+    const sourceFrameForBypass=needsChapterBypass?chapterNodeBounds.get(from.chapter):null;
+    // Для межглавного обхода вертикальная стойка должна находиться не просто
+    // вне блоков, а за правой границей рамки главы-источника. chapterNodeBounds
+    // уже содержит тот же 40px горизонтальный padding, что и chapter-frame.
+    const chapterExitX=sourceFrameForBypass
+      ?Math.max(sx0+Math.max(28,be.sourceLaneDepth||28),sourceFrameForBypass.x1+CROSS_CHAPTER_FRAME_CLEARANCE)
+      :null;
+    const corridorMinX=chapterExitX==null?Math.min(sx0,ex0):Math.min(sx0,ex0,chapterExitX);
+    const corridorMaxX=chapterExitX==null?Math.max(sx0,ex0):Math.max(sx0,ex0,chapterExitX);
     const stackTop=Math.min(...connData.map(d=>d.rowY+d.topOffset));
     const stackBot=Math.max(...connData.map(d=>d.rowY+d.bottomOffset));
     const stackMid=(stackTop+stackBot)/2;
@@ -315,7 +439,30 @@ function renderConnections(frag,connUiGroups,autoLayout){
       if(bandConflicts(corridorMinX,corridorMaxX,y,stackHalf))return false;
       return true;};
     let chosen=null,mode='forward';
-    if(isBackwards||from.x>=to.x){
+    if(needsChapterBypass){
+      const fromFrame=sourceFrameForBypass;
+      const foreign=[...chapterNodeBounds.entries()].filter(([ch,b])=>ch!==from.chapter&&b.x0<corridorMaxX&&b.x1>corridorMinX).map(([,b])=>b);
+      const exitX=chapterExitX;
+      const clearCandidate=y=>{
+        if(!tryPlace(y))return false;
+        if(foreign.some(b=>y>b.y0-12&&y<b.y1+12))return false;
+        const lo=Math.min(sy0,y),hi=Math.max(sy0,y);
+        return !foreign.some(b=>exitX>b.x0-8&&exitX<b.x1+8&&hi>b.y0&&lo<b.y1);};
+      let aboveY=fromFrame.y0-48-(be.lane||0)*28;
+      let belowY=fromFrame.y1+48+(be.lane||0)*28;
+      const aOk=clearCandidate(aboveY),bOk=clearCandidate(belowY);
+      if(aOk&&bOk)chosen=Math.abs(aboveY-midPY)<=Math.abs(belowY-midPY)?aboveY:belowY;
+      else if(aOk)chosen=aboveY;
+      else if(bOk)chosen=belowY;
+      else {
+        let guard=0;
+        while(!clearCandidate(aboveY)&&guard++<12)aboveY-=36;
+        guard=0;while(!clearCandidate(belowY)&&guard++<12)belowY+=36;
+        chosen=clearCandidate(aboveY)?aboveY:belowY;}
+      be._chapterSide=chosen<sy0?-1:1;
+      be._chapterExitX=chapterExitX;
+      mode='chapter-bypass';
+    }else if(isBackwards||from.x>=to.x){
       let aboveY=Math.min(from.y,to.y)-50-(be.lane||0)*28;
       let belowY=Math.max(from.y+from.height,to.y+to.height)+50+(be.lane||0)*28;
       let guard=0;
@@ -375,37 +522,90 @@ function renderConnections(frag,connUiGroups,autoLayout){
         reLockRel(be);}
       const bot=be.connData[0].rowY+be.connData[0].bottomOffset;
       if(bot>prevBot)prevBot=bot;});});
+  // Финальный глобальный проход: все типы маршрутов живут в одном реестре
+  // занятых прямоугольников. Раньше adjacent и skipping/custom разводились
+  // независимо, поэтому их плашки могли занимать одно место. Координаты берём
+  // уже после всех сдвигов блоков и предварительной прокладки обходных связей.
+  // Двигаются только маршруты — раскрытие эффекта не меняет вертикаль блоков.
+  {
+    const placed=[];
+    const nodeBoxes=S.nodes
+      .filter(n=>!S.collapsedChapters.has(n.chapter))
+      .map(n=>({x0:n.x-12,x1:n.x+n.width+12,y0:n.y-12,y1:n.y+n.height+12}));
+    const collides=box=>{
+      for(let i=0;i<placed.length;i++)if(boxesOverlap(box,placed[i]))return true;
+      for(let i=0;i<nodeBoxes.length;i++)if(boxesOverlap(box,nodeBoxes[i]))return true;
+      return false;};
+    const ordered=[...allBundles].sort((a,b)=>{
+      if(a.to.id===b.to.id&&(a.hasExplicitOrder||b.hasExplicitOrder)&&a.targetRank!==b.targetRank)return a.targetRank-b.targetRank;
+      return a._idealMid-b._idealMid||a.from.y-b.from.y||a.to.y-b.to.y||a.from.id-b.from.id||a.to.id-b.to.id;});
+    ordered.forEach(b=>{
+      const origin=b.connData.map(d=>d.rowY);
+      let chosen=null,chosenBox=null;
+      // Сохраняем естественную линию, если она свободна; затем ищем ближайший
+      // коридор с небольшим предпочтением вниз, чтобы порядок веток не менялся.
+      for(let step=0;step<=120&&chosen===null;step++){
+        const offsets=step===0?[0]:[step*12,-step*12];
+        for(let oi=0;oi<offsets.length;oi++){
+          for(let di=0;di<b.connData.length;di++)b.connData[di].rowY=origin[di]+offsets[oi];
+          const box=getBundleBox(b);
+          const sourceFrame=b.needsChapterBypass?chapterNodeBounds.get(b.from.chapter):null;
+          const chapterClear=!sourceFrame||(b._chapterSide<0?box.y1<sourceFrame.y0-28:box.y0>sourceFrame.y1+28);
+          const foreignClear=!b.needsChapterBypass||![...chapterNodeBounds.entries()].some(([ch,frame])=>ch!==b.from.chapter&&ch!==b.to.chapter&&boxesOverlap(box,frame));
+          if(chapterClear&&foreignClear&&!collides(box)){chosen=offsets[oi];chosenBox=box;break;}}}
+      if(chosen===null){
+        // Очень плотный граф: детерминированно кладём ниже последней занятой
+        // полосы вместо наложения. Ограничений по размеру SVG здесь нет.
+        const base=getBundleBox(b);
+        const sourceFrame=b.needsChapterBypass?chapterNodeBounds.get(b.from.chapter):null;
+        const bottom=Math.max(placed.reduce((m,x)=>Math.max(m,x.y1),base.y0),sourceFrame&&b._chapterSide>0?sourceFrame.y1+28:base.y0);
+        chosen=bottom-base.y0+24;
+        for(let di=0;di<b.connData.length;di++)b.connData[di].rowY=origin[di]+chosen;
+        chosenBox=getBundleBox(b);}
+      reLockRel(b);
+      placed.push(chosenBox||getBundleBox(b));});}
   const PARALLEL_SEP=16;
+  const BUNDLE_COLORS_DARK=['#7f91bd','#8f82b8','#6f9f96','#a38c72'];
+  const BUNDLE_COLORS_LIGHT=['#526a9d','#705b9b','#477a70','#80694f'];
   allBundles.forEach(be=>{
-    const{from,to,sx0,sy0,ex0,ey0,connData,isCustomOrSkipping}=be;
+    const{from,to,sx0,sy0,ex0,ey0,connData,isCustomOrSkipping,isBackwards}=be;
     const midX=(sx0+ex0)/2;
-    const leaveYOff=be.leaveYOff||0;
-    const enterYOff=be.enterYOff||0;
-    const tipY=ey0+enterYOff;
     const nEdges=connData.length;
+    const isBundled=nEdges>1&&!isBackwards;
+    const bundlePalette=S.isDarkMode?BUNDLE_COLORS_DARK:BUNDLE_COLORS_LIGHT;
+    const bundleStroke=isBundled?bundlePalette[(be.bundleColorIndex||0)%bundlePalette.length]:(S.isDarkMode?'#888':'#555');
+    const bundleRows=connData.map(d=>d.rowY);
+    const forkTop=Math.min(sy0+(be.leaveYOff||0),...bundleRows);
+    const forkBottom=Math.max(sy0+(be.leaveYOff||0),...bundleRows);
+    const approachTop=Math.min(ey0+(be.enterYOff||0),...bundleRows);
+    const approachBottom=Math.max(ey0+(be.enterYOff||0),...bundleRows);
     const extraSpan=nEdges>2?Math.min((nEdges-2)*14,50):0;
     const approachX=Math.min(ex0-36-extraSpan,midX+(ex0-midX)*0.55);
     const forkX=Math.min(sx0+30+extraSpan,midX-5-extraSpan);
     const mergeX=Math.max(approachX-8,midX+5);
     connData.forEach((data,ci)=>{
-      const{conn,validEffs,groupedStats,rowY}=data;
+      const{conn,validEffs,groupedStats,descriptionLines,descriptionTop,descriptionHeight,statsTop,topOffset,bottomOffset,uiWidth,rowY}=data;
       // Параллельные связи одной пары (П6 v2): общий ствол — выходят из ОДНОЙ точки
       // источника и входят в ОДНУ точку цели; расходятся только в середине,
       // на вертикалях fork/merge (multiOff), где у каждой своя плашка
-      const sy=sy0+leaveYOff;
-      const tipYi=tipY;
+      const sy=sy0+(data.leaveYOff||0);
+      const tipYi=ey0+(data.enterYOff||0);
       const multiOff=nEdges>1?(ci-(nEdges-1)/2)*PARALLEL_SEP:0;
       const laneOff=(be.lane||0)*Math.max(10,PARALLEL_SEP*0.75);
       let pathD,alX=midX,alY=rowY,edgeFork=forkX,edgeApproach=mergeX,extraPathX=[];
       if(isCustomOrSkipping){
         const baseCf=sx0+50,baseCm=ex0-50;
-        let uox=multiOff+laneOff;
+        let uox=(isBundled?0:multiOff)+laneOff;
         const gapSpan=Math.abs(ex0-sx0);
         const maxRight=Math.max(20,gapSpan*0.3);
         if(uox>maxRight)uox=maxRight;
         if(uox<-maxRight)uox=-maxRight;
         let cfX=Math.max(sx0+5,baseCf+uox);
         let cmX=Math.min(ex0-5,baseCm+uox);
+        if(!isBackwards){
+          cfX=Math.max(cfX,sx0+(data.sourceLaneDepth||28));
+          cmX=Math.min(cmX,ex0-(data.targetLaneDepth||34));}
+        if(be.needsChapterBypass&&be._chapterExitX!=null)cfX=Math.max(cfX,be._chapterExitX);
         alY=rowY;
         // П6 v2 (сценарий 9.2): вертикальные сегменты обходной стрелки не должны
         // протыкать блоки — сдвигаем стойки в свободный коридор (источник — вправо,
@@ -420,37 +620,90 @@ function renderConnections(frag,connUiGroups,autoLayout){
             return false;}
           return true;};
         let g1=0;
-        while(!vClear(cfX,sy,alY)&&g1++<10)cfX+=26;
+        while(!vClear(cfX,isBundled?forkTop:sy,isBundled?forkBottom:alY)&&g1++<10)cfX+=26;
         let g2=0;
-        while(!vClear(cmX,alY,tipYi)&&g2++<10)cmX-=26;
+        while(!vClear(cmX,isBundled?approachTop:alY,isBundled?approachBottom:tipYi)&&g2++<10)cmX-=26;
         cfX=Math.max(sx0+5,cfX);
         edgeFork=cfX;edgeApproach=cmX;extraPathX=[cfX,cmX];
         alX=(cfX+cmX)/2;
         pathD=`M ${sx0},${sy}L ${cfX},${sy}L ${cfX},${alY}L ${cmX},${alY}L ${cmX},${tipYi}L ${ex0},${tipYi}`;}else {
-        const sibOff=(be.lane||0)*10;
-        const fx=Math.max(sx0+5,forkX+multiOff+sibOff);
-        const ax=Math.min(ex0-5,approachX+multiOff-sibOff);
+        const fx=Math.min(ex0-12,Math.max(sx0+5,sx0+(data.sourceLaneDepth||28)));
+        const ax=Math.max(fx+8,Math.min(ex0-5,ex0-(data.targetLaneDepth||34)));
         edgeFork=fx;edgeApproach=ax;extraPathX=[fx,ax];
         alX=midX+multiOff;alY=rowY;
         pathD=`M ${sx0},${sy}L ${fx},${sy}L ${fx},${rowY}L ${ax},${rowY}L ${ax},${tipYi}L ${ex0},${tipYi}`;}
+      // Keep an individual end-to-end route for focus mode. Normal rendering
+      // may collapse it into a shared bus, but selecting this exact choice
+      // must still be able to illuminate the whole source-to-target path.
+      const highlightPathD=pathD;
+      if(isBundled){
+        if(ci===0){
+          // Draw the shared bus once, below all later branch groups. The
+          // continuous walk deliberately retraces vertical rails so that the
+          // only marker-end remains the single arrow at the target.
+          pathD=`M ${sx0},${sy}L ${edgeFork},${sy}L ${edgeFork},${forkTop}L ${edgeFork},${forkBottom}L ${edgeFork},${rowY}L ${edgeApproach},${rowY}L ${edgeApproach},${approachTop}L ${edgeApproach},${approachBottom}L ${edgeApproach},${tipYi}L ${ex0},${tipYi}`;
+        }else {
+          // A non-leading choice is only its horizontal branch. The visible
+          // stroke still reaches both rails, forming clean T-junctions.
+          pathD=`M ${edgeFork},${rowY}L ${edgeApproach},${rowY}`;}}
       const connGroup=svgEl('g');connGroup.classList.add('connection-group');connGroup.dataset.connId=String(conn.id);
+      connGroup.dataset.bundleSize=String(nEdges);
+      connGroup.dataset.bundleLeader=(isBundled&&ci===0)?'1':'0';
       // Межглавная связь (Проблемы4 п.7): пунктир — стрелка «делится» на границе глав,
       // а рамки глав она не растягивает (см. фильтр в _connUIBounds ниже)
       const isCross=from.chapter!==to.chapter;
       connGroup.dataset.cross=isCross?'1':'0';
-      const path=svgEl('path',{d:pathD,stroke:S.isDarkMode?'#888':'#555','stroke-width':'3','stroke-linejoin':'round',fill:'none','marker-end':'url(#arrow)'});
-      if(isCross)path.setAttribute('stroke-dasharray','10 6');
+      // Подложка цвета холста отделяет пересекающиеся линии: в точке
+      // пересечения видно, какая связь проходит сверху, вместо серого комка.
+      let haloD=pathD;
+      if(isBundled&&ci>0){
+        // Do not let the crossing halo erase the shared rails at intentional
+        // branch junctions. Keep it only inside the horizontal span, where it
+        // still separates this route from genuinely unrelated crossings.
+        const span=Math.max(0,edgeApproach-edgeFork);
+        const inset=Math.min(7,span/3);
+        haloD=`M ${edgeFork+inset},${rowY}L ${edgeApproach-inset},${rowY}`;}
+      const halo=svgEl('path',{d:haloD,fill:'none'});
+      halo.classList.add('connection-halo');
+      connGroup.appendChild(halo);
+      appendConnectionVisualLayers(connGroup,highlightPathD,{sx:sx0,sy,ex:ex0,ey:tipYi,cross:isCross});
+      const pathAttrs={d:pathD,stroke:bundleStroke,'stroke-width':isBundled?'3.2':'3','stroke-linejoin':'round',fill:'none'};
+      if(!isBundled||ci===0)pathAttrs['marker-end']='url(#arrow)';
+      const path=svgEl('path',pathAttrs);
+      path.classList.add('connection-line');
+      path.dataset.baseStroke=bundleStroke;
+      path.dataset.baseWidth=isBundled?'3.2':'3';
+      path.dataset.baseDash=isCross?CROSS_CHAPTER_DASH:'';
+      path.dataset.baseMarker=(!isBundled||ci===0)?'url(#arrow)':'';
+      if(isCross)path.setAttribute('stroke-dasharray',CROSS_CHAPTER_DASH);
       connGroup.appendChild(path);
+      if(isBundled){
+        const highlightPath=svgEl('path',{d:highlightPathD,stroke:'transparent','stroke-width':'4','stroke-linejoin':'round',fill:'none','marker-end':'url(#arrow)'});
+        highlightPath.classList.add('connection-highlight-route');
+        highlightPath.dataset.baseDash=isCross?CROSS_CHAPTER_DASH:'';
+        if(isCross)highlightPath.setAttribute('stroke-dasharray',CROSS_CHAPTER_DASH);
+        highlightPath.style.display='none';
+        highlightPath.style.pointerEvents='none';
+        connGroup.appendChild(highlightPath);}
+      if(isBundled&&ci===0){
+        [[edgeFork,sy],[edgeApproach,tipYi]].forEach(([cx,cy])=>{
+          const dot=svgEl('circle',{cx,cy,r:'4.5',fill:bundleStroke,stroke:S.isDarkMode?'#0B1024':'#F3F0E9','stroke-width':'2'});
+          dot.classList.add('connection-junction');connGroup.appendChild(dot);});}
       if(!(to.isSpoiler&&!S.allSpoilersVisible)){
         const uiGroup=svgEl('g');uiGroup.classList.add('conn-ui-group');uiGroup.dataset.connId=String(conn.id);
         uiGroup.style.cursor='pointer';uiGroup.style.pointerEvents='auto';
-        let rW=Math.max(measureText(conn.label1,'bold 13px "Segoe UI",Arial,sans-serif'),80)+40;
+        const hasDescription=!!String(conn.description||'').trim();
+        // Без описания сохраняем прежнюю ширину плашки пиксель-в-пиксель.
+        // uiWidth нужен только раскрываемому описанию; его безусловное применение
+        // расширяло все обычные связи и ломало базовый visual-golden.
+        let rW=Math.max(measureText(conn.label1,'700 13px Onest,"Segoe UI Variable","Segoe UI",Arial,sans-serif'),80)+(hasDescription?72:40);
+        if(hasDescription)rW=Math.max(rW,uiWidth||0);
         let reqText='';
         if(S.allReqsVisible&&conn.requirements&&conn.requirements.length>0){
           // Пробелы вокруг знака и после «Требования:» (П6 v3 п.2, полное слово — Проблемы9.2 п.2);
           // формат — formatRequirements (П3)
           reqText='[Требования: '+formatRequirements(conn.requirements)+']';
-          rW=Math.max(rW,measureText(reqText,'bold 11px "Segoe UI",Arial,sans-serif')+20);}
+          rW=Math.max(rW,measureText(reqText,'700 11px Onest,"Segoe UI Variable","Segoe UI",Arial,sans-serif')+20);}
         const gapLeft=isCustomOrSkipping?Math.min(edgeFork,ex0-30):edgeFork;
         const gapRight=isCustomOrSkipping?Math.max(edgeApproach,sx0+30):edgeApproach;
         const minPad=Math.max(14,rW*0.08);
@@ -461,7 +714,7 @@ function renderConnections(frag,connUiGroups,autoLayout){
         if(reqText){
           // П6 v2/v3: требования — чип с фоном, поднят над плашкой варианта
           // с зазором 12px (alY-52..-32 при верхе плашки alY-18) — ничего не касается
-          const reqW=measureText(reqText,'600 11px "Segoe UI",Arial,sans-serif')+20;
+          const reqW=measureText(reqText,'600 11px Onest,"Segoe UI Variable","Segoe UI",Arial,sans-serif')+20;
           const reqX=lx+rW/2;
           const reqBg=svgEl('rect',{x:reqX-reqW/2,y:alY-52,width:reqW,height:'20',rx:'10',
             fill:S.isDarkMode?'rgba(217,43,58,.16)':'rgba(217,43,58,.09)',
@@ -470,20 +723,36 @@ function renderConnections(frag,connUiGroups,autoLayout){
           const reqEl=svgEl('text',{x:reqX,y:alY-38,'text-anchor':'middle','font-size':'11',
             fill:S.isDarkMode?'#f2909a':'#b81f2d','font-weight':'600'});
           reqEl.textContent=reqText;uiGroup.appendChild(reqEl);}
-        const bg=svgEl('rect',{x:lx,y:alY-18,width:rW,height:'36',rx:'6',fill:S.isDarkMode?'#1e2440':'#ffffff',stroke:S.isDarkMode?'#3d4570':'#999','stroke-width':'1.5'});
+        const bg=svgEl('rect',{x:lx,y:alY-18,width:rW,height:'36',rx:'6',fill:S.isDarkMode?'#1e2440':'#ffffff',stroke:isBundled?bundleStroke:(S.isDarkMode?'#3d4570':'#999'),'stroke-width':isBundled?'2':'1.5'});
         uiGroup.appendChild(bg);
-        const t1=svgEl('text',{x:lx+rW/2-14,y:alY+4,'text-anchor':'middle','font-weight':'bold',fill:S.isDarkMode?'#f2f0e9':'#141931','font-size':'13'});
+        const t1=svgEl('text',{x:lx+rW/2-(hasDescription?26:14),y:alY+4,'text-anchor':'middle','font-weight':'bold',fill:S.isDarkMode?'#f2f0e9':'#141931','font-size':'13'});
         t1.textContent=conn.label1;uiGroup.appendChild(t1);
-        const btnG=svgEl('g');btnG.classList.add('conn-stats-btn');
-        btnG.setAttribute('transform',`translate(${lx+rW-28},${alY-12})`);
-        btnG.onclick=e=>{e.stopPropagation();conn.showStats=!conn.showStats;autoLayout();};
-        const btnR=svgEl('rect',{width:'24',height:'24',rx:'4'});
-        const btnT=svgEl('text',{x:'12',y:'16','text-anchor':'middle'});btnT.textContent='📊';
-        btnG.appendChild(btnR);btnG.appendChild(btnT);uiGroup.appendChild(btnG);
+        if(isBundled&&ci===0){
+          const bx=Math.min(ex0-34,edgeApproach+9),by=tipYi-22;
+          const badge=svgEl('g');badge.classList.add('connection-bundle-badge');
+          badge.dataset.bundleFrom=String(from.id);badge.dataset.bundleTo=String(to.id);
+          badge.appendChild(svgEl('rect',{x:bx,y:by,width:'28',height:'16',rx:'8',fill:S.isDarkMode?'#0B1024':'#F3F0E9',stroke:bundleStroke,'stroke-width':'1.5'}));
+          const badgeText=svgEl('text',{x:bx+14,y:by+11,'text-anchor':'middle','font-size':'10','font-weight':'700',fill:bundleStroke});
+          badgeText.textContent='×'+nEdges;badge.appendChild(badgeText);uiHost.push(badge);}
+        const makePresentationButton=(cls,x,iconName,label,expanded,onActivate)=>{
+          const g=svgEl('g');g.classList.add(cls);g.setAttribute('transform',`translate(${x},${alY-12})`);g.style.cursor='pointer';
+          const r=svgEl('rect',{width:'24',height:'24',rx:'4'});g.appendChild(r);g.appendChild(svgIcon(iconName,{x:4,y:4,width:16,height:16,className:'ui-icon conn-action-icon'}));
+          setupNodeActionButton(g,{label,expanded,onActivate:()=>{onActivate();S._connectionPresentationOnly=true;emitModelChange();}});
+          uiGroup.appendChild(g);return g;};
+        let descBtn=null;
+        if(hasDescription){
+          const descLabel=t(conn.showDescription?'connDescriptionCollapse':'connDescriptionExpand');
+          descBtn=makePresentationButton('conn-description-btn',lx+rW-56,'edit',descLabel,!!conn.showDescription,()=>{conn.showDescription=!conn.showDescription;if(S.fx.syncDescriptionToggles)S.fx.syncDescriptionToggles();});}
+        const btnG=makePresentationButton('conn-stats-btn',lx+rW-28,'effect',t(conn.showStats?'toggleStatsHide':'toggleStatsShow'),!!conn.showStats,()=>{conn.showStats=!conn.showStats;});
         let maxW=rW;
+        if(descriptionLines&&descriptionLines.length){
+          const descGrp=svgEl('g');descGrp.classList.add('conn-description-group');
+          const descY=alY+descriptionTop,descBox=svgEl('rect',{x:lx,y:descY,rx:'6',width:rW,height:descriptionHeight,fill:S.isDarkMode?'#202846':'#fffaf0',stroke:S.isDarkMode?'#6470a8':'#b9a66b','stroke-width':'1.2'});descGrp.appendChild(descBox);
+          descriptionLines.forEach((line,i)=>{const txt=svgEl('text',{x:lx+12,y:descY+18+i*15,'font-size':'12',fill:S.isDarkMode?'#e7e9f4':'#2e3556'});txt.textContent=line;descGrp.appendChild(txt);});
+          uiGroup.appendChild(descGrp);}
         if((conn.showStats||S.showAllStats)&&validEffs.length>0){
           const statGrp=svgEl('g');
-          let sY=alY+22;maxW=Math.max(rW,180);
+          let sY=alY+statsTop;maxW=Math.max(rW,180);
           const sBox=svgEl('rect',{x:lx,y:sY,rx:'6',fill:S.isDarkMode?'#1e2440':'#ffffff',stroke:S.isDarkMode?'#3d4570':'#999','stroke-width':'1.5'});
           statGrp.appendChild(sBox);sY+=16;
           Object.keys(groupedStats).forEach(cat=>{
@@ -506,7 +775,7 @@ function renderConnections(frag,connUiGroups,autoLayout){
                 const t=svgEl('text',{x:lx+15,y:sY,'font-size':'12',fill:S.isDarkMode?'#6b74a0':'#9aa3c7'});
                 t.textContent=ls;statGrp.appendChild(t);maxW=Math.max(maxW,ls.length*7+30);sY+=16;}});
             sY+=4;});
-          sBox.setAttribute('width',maxW);sBox.setAttribute('height',sY-(alY+22));
+          sBox.setAttribute('width',maxW);sBox.setAttribute('height',sY-(alY+statsTop));
           if(maxW>rW){
             let nlx=alX-maxW/2;
             const stMinPad=Math.max(12,maxW*0.06);
@@ -514,7 +783,10 @@ function renderConnections(frag,connUiGroups,autoLayout){
             else nlx=Math.max(gapLeft+stMinPad,gapLeft+(gapRight-gapLeft-maxW)/2);
             sBox.setAttribute('x',nlx);bg.setAttribute('x',nlx);bg.setAttribute('width',maxW);
             btnG.setAttribute('transform',`translate(${nlx+maxW-28},${alY-12})`);
-            t1.setAttribute('x',nlx+maxW/2-14);
+            if(descBtn)descBtn.setAttribute('transform',`translate(${nlx+maxW-56},${alY-12})`);
+            t1.setAttribute('x',nlx+maxW/2-(hasDescription?26:14));
+            const descBox=uiGroup.querySelector('.conn-description-group rect');if(descBox){descBox.setAttribute('x',nlx);descBox.setAttribute('width',maxW);}
+            uiGroup.querySelectorAll('.conn-description-group text').forEach(text=>text.setAttribute('x',nlx+12));
             lx=nlx;}
           uiGroup.appendChild(statGrp);}
         uiHost.push(uiGroup);
@@ -524,15 +796,7 @@ function renderConnections(frag,connUiGroups,autoLayout){
         if(!isCross){
         const chapter=(from.chapter);
         const uiMinX=lx-5,uiMaxX=lx+(maxW>rW?maxW:rW)+5;
-        let uiMinY=alY-40,uiMaxY=alY+40;
-        if((conn.showStats||S.showAllStats)&&validEffs.length>0){
-          let sYEst=alY+22;
-          Object.keys(groupedStats).forEach(cat=>{
-            sYEst+=20;
-            groupedStats[cat].forEach(e=>{
-              const ht=e.text&&e.text.trim()!=='',hn=e.value!==undefined&&e.value!==null&&e.value!==''&&e.value!==0;
-              if(ht)sYEst+=16;if(hn)sYEst+=16;if(!ht&&!hn)sYEst+=16;});});
-          uiMaxY=Math.max(uiMaxY,sYEst+10);}
+        const uiMinY=Math.min(alY-40,alY+topOffset-8),uiMaxY=Math.max(alY+40,alY+bottomOffset+10);
         S._connUIBounds.push({chapter,minX:uiMinX,maxX:uiMaxX,minY:uiMinY,maxY:uiMaxY});}}
       if(!isCross){
         const chapter=(from.chapter);
@@ -576,10 +840,11 @@ function renderNodes(allCh,frag,autoLayout,commitHistory,createChildNode,connect
     else if(node.isImportant)rect.setAttribute('fill',palImpBg),rect.setAttribute('stroke',palImpStr),rect.setAttribute('stroke-width','2.5');
     else rect.setAttribute('fill',finalNodeBg),rect.setAttribute('stroke',finalNodeStroke),rect.setAttribute('stroke-width','2.5');
     g.appendChild(rect);
+    appendNodeVisualLayers(g,node,clr.nodeBorder);
     if(S.allReqsVisible&&node.requirements&&node.requirements.length>0){
       // Чип требований блока (П6 v3) — как у связей: плашка с фоном под блоком
       const reqStr='[Требования: '+formatRequirements(node.requirements)+']';
-      const reqW=measureText(reqStr,'600 11px "Segoe UI",Arial,sans-serif')+20;
+      const reqW=measureText(reqStr,'600 11px Onest,"Segoe UI Variable","Segoe UI",Arial,sans-serif')+20;
       const reqBg=svgEl('rect',{x:node.width/2-reqW/2,y:String(node.height+6),width:reqW,height:'20',rx:'10',
         fill:S.isDarkMode?'rgba(217,43,58,.16)':'rgba(217,43,58,.09)',
         stroke:S.isDarkMode?'rgba(233,90,103,.55)':'rgba(217,43,58,.45)','stroke-width':'1'});
@@ -593,36 +858,36 @@ function renderNodes(allCh,frag,autoLayout,commitHistory,createChildNode,connect
       idLabel.classList.add('node-id-label');
       if(!S.uiHideId)idLabel.textContent=`ID:${node.id}`;
       g.appendChild(idLabel);
-      const line=svgEl('line',{x1:'2',y1:'36',x2:node.width-2,y2:'36',stroke:S.isDarkMode?'#2e3556':'#e3e6f0','stroke-width':'1.5'});
-      g.appendChild(line);
+      const line=svgEl('line',{x1:'12',y1:'36',x2:node.width-12,y2:'36',stroke:S.isDarkMode?'#2e3556':'#e3e6f0','stroke-width':'1.5','stroke-linecap':'round'});
+      line.classList.add('node-header-divider');line.style.pointerEvents='none';g.appendChild(line);
       if(!S.uiHideBtns){
         const btnData=[
-          {text:node.showDescription?'↑':'↓',cls:'btn-desc',palKey:'btnDescBg',x:230,click:()=>{node.showDescription=!node.showDescription;autoLayout();commitHistory(node.showDescription?'Показать описание':'Скрыть описание');}},
-          {text:'+',cls:'btn-add',palKey:'btnAddBg',x:202,click:()=>createChildNode(node)},
-          {text:'🔗',cls:'btn-link',palKey:'btnLinkBg',x:174,click:()=>connectById(node)},
-          {text:'★',cls:'btn-star'+(node.isImportant?' active':''),palKey:'btnImportantBg',x:146,click:()=>{node.isImportant=!node.isImportant;S.fx.render();commitHistory(node.isImportant?'Важный блок':'Снять важность');}},
-          {text:node.isSpoiler?'🙈':'👁',cls:'btn-spoiler'+(node.isSpoiler?' active':''),palKey:'btnSpoilerBg',x:118,click:()=>{node.isSpoiler=!node.isSpoiler;autoLayout();commitHistory(node.isSpoiler?'Спойлер':'Снять спойлер');}}];
-        if(node.id!==S.nodes[0].id)btnData.unshift({text:'✕',cls:'btn-del',palKey:'btnDeleteBg',x:258,click:()=>deleteNodeConfirm(node)});
+          {icon:node.showDescription?'expand':'collapse',cls:'btn-desc',palKey:'btnDescBg',x:230,label:t(node.showDescription?'nodeActionCollapseDescription':'nodeActionExpandDescription'),expanded:!!node.showDescription,click:()=>{const expand=!node.showDescription;node.showDescription=expand;autoLayout();commitHistory(expand?'Показать описание':'Скрыть описание');if(expand&&S.centerNodeOnDescriptionExpand!==false)centerNodeInView(node,{animate:true});}},
+          {icon:'add-child',cls:'btn-add',palKey:'btnAddBg',x:202,label:t('nodeActionAddChild'),click:()=>createChildNode(node)},
+          {icon:'add-connection',cls:'btn-link',palKey:'btnLinkBg',x:174,label:t('nodeActionForceConnect'),click:()=>connectById(node)},
+          {icon:node.isImportant?'favorite-filled':'favorite',cls:'btn-star'+(node.isImportant?' active':''),palKey:'btnImportantBg',x:146,label:t('nodeActionImportant'),pressed:!!node.isImportant,click:()=>{node.isImportant=!node.isImportant;S.fx.render();commitHistory(node.isImportant?'Важный блок':'Снять важность');}},
+          {icon:node.isSpoiler?'eye-off':'eye',cls:'btn-spoiler'+(node.isSpoiler?' active':''),palKey:'btnSpoilerBg',x:118,label:t('nodeActionSpoiler'),pressed:!!node.isSpoiler,click:()=>{node.isSpoiler=!node.isSpoiler;autoLayout();commitHistory(node.isSpoiler?'Спойлер':'Снять спойлер');}}];
+        if(node.id!==S.nodes[0].id)btnData.unshift({icon:'delete',cls:'btn-del',palKey:'btnDeleteBg',x:258,label:t('deleteNode'),click:()=>deleteNodeConfirm(node)});
         const btnPalKeyMap={
           'btn-desc':'btnDescBg','btn-add':'btnAddBg','btn-link':'btnLinkBg',
           'btn-star':'btnImportantBg','btn-spoiler':'btnSpoilerBg','btn-del':'btnDeleteBg',        };
         btnData.forEach(b=>{
           const bg=svgEl('g');bg.classList.add('node-icon-btn',...b.cls.split(' '));
-          bg.onclick=e=>{e.stopPropagation();b.click();};
+          setupNodeActionButton(bg,{label:b.label,onActivate:b.click,pressed:b.pressed,expanded:b.expanded});
           const br=svgEl('rect',{x:b.x,y:'8',width:'24',height:'22',rx:'4'});
           const baseKey=b.cls.split(' ')[0];
           const palKey=btnPalKeyMap[baseKey];
           if(palKey){
             const fillColor=_resolveNodeColor(node,palKey,null);
             br.style.fill=fillColor||'';}
-          const bt=svgEl('text',{x:b.x+12,y:'24','text-anchor':'middle','font-size':['🔗','★','☆','👁','🙈'].includes(b.text)?'12':'14'});
+          const icon=svgIcon(b.icon,{x:b.x+4,y:11,width:16,height:16,className:'ui-icon node-action-icon'});
           if(baseKey==='btn-star'&&node.isImportant){
             const activeFill=_resolveNodeColor(node,'btnImportantActiveBg','#f59e0b');
             br.style.fill=activeFill;
             br.style.stroke='#d97706';
-            bt.style.fill='#fff';}
-          bt.textContent=b.text;bg.appendChild(br);bg.appendChild(bt);g.appendChild(bg);});}}
-    let textY=60;
+            icon.style.color='#fff';}
+          bg.appendChild(br);bg.appendChild(icon);g.appendChild(bg);});}}
+    let textY=S.uiHideTop?22:60;
     if(node.isSpoiler&&!S.allSpoilersVisible){
       const sl=svgEl('text',{x:'16',y:String(textY),'font-size':'13','font-weight':'bold',fill:S.isDarkMode?'#6b74a0':'#9aa3c7'});
       sl.textContent=t('spoilerHidden');g.appendChild(sl);}else {
@@ -648,6 +913,9 @@ export function _resetHighlightVisuals(){
   // без этого блоки остаются некликабельными после сброса подсветки (Проблемы2 п.1)
   viewport.querySelectorAll('.focus-dimmed').forEach(g=>{g.classList.remove('focus-dimmed');g.style.opacity='';});
   viewport.querySelectorAll('g.node-group,.connection-group,.conn-ui-group').forEach(g=>{if(g.style.opacity!=='')g.style.opacity='';});
+  viewport.querySelectorAll('.connection-highlight-route').forEach(p=>{p.style.display='none';});
+  viewport.querySelectorAll('.connection-line').forEach(p=>{p.style.visibility='';});
+  viewport.querySelectorAll('.graph-route-valid,.graph-route-invalid,.graph-route-effects,.graph-route-achievements,.graph-unavailable').forEach(g=>g.classList.remove('graph-route-valid','graph-route-invalid','graph-route-effects','graph-route-achievements','graph-unavailable'));
   S.nodes.forEach(n=>{
     const g=viewport.querySelector(`g.node-group[data-node-id="${n.id}"]`);
     if(!g)return;
@@ -681,7 +949,11 @@ export function _resetHighlightVisuals(){
   S.connections.forEach(c=>{
     const cg=viewport.querySelector(`.connection-group[data-conn-id="${CSS.escape(String(c.id))}"]`);
     if(cg){
-      const path=cg.querySelector('path');
+      const path=cg.querySelector('.connection-line')||cg.querySelector('path');
       if(path){
-        path.setAttribute('stroke',S.isDarkMode?'#888':'#555');
-        path.setAttribute('stroke-width','3');}}});}
+        path.setAttribute('stroke',path.dataset.baseStroke||(S.isDarkMode?'#888':'#555'));
+        path.setAttribute('stroke-width',path.dataset.baseWidth||'3');
+        const baseDash=path.dataset.baseDash||'';
+        if(baseDash)path.setAttribute('stroke-dasharray',baseDash);else path.removeAttribute('stroke-dasharray');
+        const baseMarker=path.dataset.baseMarker||'';if(baseMarker)path.setAttribute('marker-end',baseMarker);else path.removeAttribute('marker-end');}}});
+  syncGraphVisualStates();}

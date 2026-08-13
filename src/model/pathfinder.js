@@ -11,7 +11,7 @@
 // Требования/эффекты прекомпилируются один раз на вызов (парсинг значений, ключи
 // статов) — внутри DFS остаются только сравнения чисел и сложения.
 import { getRootNodes } from './graph.js';
-import { reqNumOp, reqTextOp, reqTextJoin, compileDerived, applyDerivedStats } from './stats.js';
+import { reqNumOp, reqTextOp, reqTextJoin, compileDerived, applyDerivedStats, statKey, legacyStatKey, effectNumber } from './stats.js';
 /** @import {TreeNode, TreeConnection, Requirement, Consequence, Stats, Path, PathStep, PathList, CompiledDerived} from './types.js' */
 
 export const PATH_VALID_CAP = 400;
@@ -30,7 +30,7 @@ export function compileReqs(reqs) {
   const parts = reqs.map(r => {
     const j = (r && r.joinOp) || 'and';
     if (!r || !r.category || !r.stat) return { j, f: TRUE };
-    const k = String(r.category).trim() + '/' + String(r.stat).trim();
+    const k = statKey(r);
     const kt = k + '_txt';
     const txt = (r.text !== undefined && r.text !== null && String(r.text).trim() !== '') ? String(r.text).trim().toLowerCase() : null;
     const rv = typeof r.value === 'number' ? r.value : parseInt(String(r.value || '').replace(/[^\d\-]/g, ''), 10);
@@ -76,10 +76,13 @@ export function compileEffs(consequences) {
   for (let i = 0; i < consequences.length; i++) {
     const e = consequences[i];
     if (!e || !e.category || !e.stat) continue;
-    const key = String(e.category).trim() + '/' + String(e.stat).trim();
-    const v = typeof e.value === 'number' ? e.value : parseInt(String(e.value || '').replace(/[^\d\-]/g, ''), 10);
-    if (!isNaN(v) && v !== 0) nums.push([key, v]);
-    if (e.text !== undefined && e.text !== null && String(e.text).trim() !== '') txts.push([key + '_txt', String(e.text).trim()]);
+    const key = statKey(e), legacy = legacyStatKey(e);
+    const keys = legacy && legacy !== key ? [key, legacy] : [key];
+    const v = effectNumber(e.value);
+    keys.forEach(k => {
+      if (v !== 0) nums.push([k, v]);
+      if (e.text !== undefined && e.text !== null && String(e.text).trim() !== '') txts.push([k + '_txt', String(e.text).trim()]);
+    });
   }
   return (nums.length || txts.length) ? { nums, txts } : null;
 }
@@ -93,6 +96,14 @@ export function compileEffs(consequences) {
  * @property {Map<number|string, TreeConnection[]>} outConnsMap
  * @property {Map<number|string, TreeConnection[]>} inConnsMap
  * @property {Object<string, any>} [chapterSettings] схема статов — для производных (Проблемы9 задача 1)
+ * @property {number} [pathTimeBudget] диагностический бюджет времени
+ * @property {number} [pathOpBudget] диагностический бюджет операций
+ * @property {number} [pathValidCap] диагностический лимит допустимых путей
+ * @property {number} [pathTotalCap] диагностический общий лимит путей
+ * @property {(number|string)[]} [requiredConnIds] обязательная цепочка связей для диагностики
+ * @property {{type:'node'|'conn',id:number|string}[]} [requiredKeyEvents] обязательная смешанная цепочка ключевых событий
+ * @property {string[]} [pathPreferStats] показатели для приоритетного диагностического обхода
+ * @property {'max'|'min'} [pathPreferDirection] направление приоритета эффектов
  */
 
 /**
@@ -104,6 +115,8 @@ export function compileEffs(consequences) {
  */
 export function collectPaths(ctx, targetNodeId, targetConnKey) {
   const { nodes, connections, initialStats, nodeById, outConnsMap, inConnsMap } = ctx;
+  const timeBudget=Number(ctx.pathTimeBudget)||PATH_TIME_BUDGET;
+  const opBudget=Number(ctx.pathOpBudget)||PATH_OP_BUDGET;
   const starts = getRootNodes(nodes, inConnsMap);
   /** @type {PathList} */
   const all = /** @type {PathList} */ ([]);
@@ -147,7 +160,47 @@ export function collectPaths(ctx, targetNodeId, targetConnKey) {
     }
   }
   let t0 = performance.now();
-  let ops = 0, truncated = false, cap = PATH_VALID_CAP;
+  const sameNodeId=(a,b)=>{
+    const an=Number(a),bn=Number(b);
+    return Number.isFinite(an)&&Number.isFinite(bn)?an===bn:String(a)===String(b);};
+  const legacyRequired=(ctx.requiredConnIds||[]).map(id=>({type:'conn',id}));
+  const requiredEvents=(Array.isArray(ctx.requiredKeyEvents)&&ctx.requiredKeyEvents.length
+    ?ctx.requiredKeyEvents:legacyRequired)
+    .filter(event=>event&&(event.type==='node'||event.type==='conn'))
+    .map(event=>({type:event.type,id:event.id}));
+  const connByKey=new Map(connections.map(conn=>[String(conn.id),conn]));
+  const requiredConnSet=new Set(requiredEvents.filter(event=>event.type==='conn').map(event=>String(event.id)));
+  // Для каждого ещё не выбранного события заранее знаем, из каких блоков оно
+  // структурно достижимо. Это направляет DFS к ранней связи даже тогда, когда
+  // обычный список путей был усечён до первых 800 комбинаций.
+  const requiredReach=requiredEvents.map(event=>{
+    const anchor=event.type==='conn'?connByKey.get(String(event.id))?.from:event.id;
+    const reach=new Set();
+    if(anchor===undefined||anchor===null)return reach;
+    reach.add(anchor);
+    const queue=[anchor];
+    while(queue.length){
+      const current=queue.pop();
+      const incoming=inConnsMap.get(current)||[];
+      for(let i=0;i<incoming.length;i++)if(!reach.has(incoming[i].from)){
+        reach.add(incoming[i].from);queue.push(incoming[i].from);}}
+    return reach;});
+  const preferStats=new Set(ctx.pathPreferStats||[]);
+  const preferDirection=ctx.pathPreferDirection==='min'?'min':'max';
+  // Целевой эвристический порядок не меняет семантику DFS, но ставит первыми ветви,
+  // влияющие на требуемый показатель (включая операнды формулы/продолжения).
+  const targetEntity=targetConnKey!=null?connections.find(c=>String(c.id)===targetConnKey):nodeById.get(targetNodeId);
+  const preferredKeys=new Set((targetEntity?.requirements||[]).map(statKey));
+  for(let pass=0;pass<derived.length;pass++)for(const item of derived)if(preferredKeys.has(item.key))for(const key of item.operandKeys)preferredKeys.add(key);
+  const preferredNames=new Set(preferStats);
+  Object.values(ctx.chapterSettings||{}).forEach(cs=>(cs.categories||[]).forEach(cat=>(cat.stats||[]).forEach(st=>{if(st?.id&&preferredKeys.has('@'+st.id))preferredNames.add(st.name);})));
+  const connScore=c=>(c.consequences||[]).reduce((sum,e)=>{
+    const preferred=preferredNames.has(e.stat)||preferredKeys.has(statKey(e));
+    return sum+(preferred?effectNumber(e.value)+(e.text?5:0):0);},0);
+  const comparePreferred=(a,b)=>preferDirection==='min'?connScore(a)-connScore(b):connScore(b)-connScore(a);
+  const validCap=Number.isFinite(ctx.pathValidCap)?Math.max(1,ctx.pathValidCap):PATH_VALID_CAP;
+  const totalCap=Number.isFinite(ctx.pathTotalCap)?Math.max(validCap,ctx.pathTotalCap):PATH_TOTAL_CAP;
+  let ops = 0, truncated = false, cap = validCap;
   const pushPath = valid => {
     let h = '';
     for (let i = 0; i < steps.length; i++) h += String(steps[i].connId) + ',';
@@ -155,19 +208,34 @@ export function collectPaths(ctx, targetNodeId, targetConnKey) {
     seenHash.add(h);
     all.push({ steps: steps.slice(), valid, finalStats: { ...stats } });
   };
-  function dfs(nodeId, depth, validOnly) {
-    if (++ops > PATH_OP_BUDGET || ((ops & 511) === 0 && performance.now() - t0 > PATH_TIME_BUDGET)) { truncated = true; return; }
+  function dfs(nodeId, depth, validOnly, requiredPos) {
+    if (++ops > opBudget || ((ops & 511) === 0 && performance.now() - t0 > timeBudget)) { truncated = true; return; }
     if (depth > 200 || visited.has(nodeId)) return;
     if (canReach.size && !canReach.has(nodeId)) return; // отсечение: цель отсюда недостижима
     const node = nodeById.get(nodeId); if (!node) return;
+    let eventPos=requiredPos;
+    const nodeEvent=requiredEvents[eventPos];
+    if(nodeEvent?.type==='node'&&sameNodeId(nodeEvent.id,nodeId))eventPos++;
+    const nextReach=requiredReach[eventPos];
+    if(nextReach&&nextReach.size&&!nextReach.has(nodeId))return;
     const nrq = nodeReq.get(nodeId);
     const nv = nrq ? nrq(stats) : true;
     if (validOnly && !nv) return;
-    if (targetConnKey == null && nodeId === targetNodeId) { pushPath(nv); return; }
-    const out = outConnsMap.get(nodeId) || []; if (!out.length) return;
+    if (targetConnKey == null && sameNodeId(nodeId,targetNodeId)) {
+      if(eventPos===requiredEvents.length)pushPath(nv);
+      return; }
+    const rawOut = outConnsMap.get(nodeId) || []; if (!rawOut.length) return;
+    const out=preferredNames.size?[...rawOut].sort(comparePreferred):rawOut;
     visited.add(nodeId);
     for (let i = 0; i < out.length; i++) {
-      const conn = out[i];
+      const conn = out[i],nextEvent=requiredEvents[eventPos];
+      const expectedConn=nextEvent?.type==='conn'?connByKey.get(String(nextEvent.id)):null;
+      // Достигнув исходного блока обязательной связи, не расходуем бюджет на
+      // соседние варианты. Выбранную связь также нельзя пройти раньше своей
+      // позиции в пользовательской цепочке.
+      if(expectedConn&&sameNodeId(nodeId,expectedConn.from)&&String(conn.id)!==String(nextEvent.id))continue;
+      if(requiredConnSet.has(String(conn.id))&&!(nextEvent?.type==='conn'&&String(conn.id)===String(nextEvent.id)))continue;
+      const nextRequiredPos=nextEvent?.type==='conn'&&String(conn.id)===String(nextEvent.id)?eventPos+1:eventPos;
       const crq = connReq.get(conn.id);
       const cv = crq ? crq(stats) : true;
       if (validOnly && !cv) continue;
@@ -188,19 +256,31 @@ export function collectPaths(ctx, targetNodeId, targetConnKey) {
         // прежние значения запоминаем для отката при возврате из ветки
         if (derived.length) {
           savedDrv = [];
-          for (let d = 0; d < derived.length; d++) savedDrv.push(stats[derived[d].key]);
+          for (let d = 0; d < derived.length; d++) {
+            const item=derived[d],restoreLegacy=!!item.legacyKey&&!item.operandKeys.includes(item.legacyKey);
+            savedDrv.push([stats[item.key],restoreLegacy?stats[item.legacyKey]:undefined,restoreLegacy,stats[item.key+'_txt'],restoreLegacy?stats[item.legacyKey+'_txt']:undefined]);}
           applyDerivedStats(/** @type {any} */(stats), derived);
         }
       }
-      if (targetConnKey != null && String(conn.id) === targetConnKey) { pushPath(nv); }
-      else dfs(conn.to, depth + 1, validOnly);
+      if (targetConnKey != null && String(conn.id) === targetConnKey) {
+        let terminalPos=nextRequiredPos;
+        const terminalEvent=requiredEvents[terminalPos];
+        if(terminalEvent?.type==='node'&&sameNodeId(terminalEvent.id,conn.to))terminalPos++;
+        if(terminalPos===requiredEvents.length)pushPath(nv); }
+      else dfs(conn.to, depth + 1, validOnly, nextRequiredPos);
       if (eff) {
         for (let e = 0; e < eff.nums.length; e++) stats[eff.nums[e][0]] -= eff.nums[e][1];
         if (savedTxt) for (let e = 0; e < eff.txts.length; e++) {
           if (savedTxt[e] === undefined) delete stats[eff.txts[e][0]];
           else stats[eff.txts[e][0]] = savedTxt[e];
         }
-        if (savedDrv) for (let d = 0; d < derived.length; d++) stats[derived[d].key] = savedDrv[d];
+        if (savedDrv) for (let d = 0; d < derived.length; d++) {
+          const item=derived[d],saved=savedDrv[d];
+          stats[item.key] = saved[0];
+          if (saved[2] && item.legacyKey) stats[item.legacyKey] = saved[1];
+          if(saved[3]===undefined)delete stats[item.key+'_txt'];else stats[item.key+'_txt']=saved[3];
+          if(saved[2]&&item.legacyKey){if(saved[4]===undefined)delete stats[item.legacyKey+'_txt'];else stats[item.legacyKey+'_txt']=saved[4];}
+        }
       }
       steps.pop();
       if (all.length >= cap) truncated = true;
@@ -208,13 +288,17 @@ export function collectPaths(ctx, targetNodeId, targetConnKey) {
     }
     visited.delete(nodeId);
   }
-  for (let r = 0; r < starts.length && all.length < PATH_VALID_CAP && !truncated; r++)
-    dfs(starts[r].id, 0, true);
+  for (let r = 0; r < starts.length && all.length < validCap && !truncated; r++)
+    dfs(starts[r].id, 0, true, 0);
   // Фаза 2 — полное перечисление (дубликаты отсеет seenHash); если она уложится
   // в бюджеты, результат полный — сбрасываем флаг усечения фазы 1
-  ops = 0; cap = PATH_TOTAL_CAP; truncated = false; t0 = performance.now();
-  for (let r = 0; r < starts.length && all.length < PATH_TOTAL_CAP && !truncated; r++)
-    dfs(starts[r].id, 0, false);
+  const validPhaseTruncated=truncated;
+  ops = 0; cap = totalCap; truncated = false; t0 = performance.now(); let totalPhaseRan=false;
+  for (let r = 0; r < starts.length && all.length < totalCap && !truncated; r++){
+    totalPhaseRan=true;dfs(starts[r].id, 0, false, 0);}
+  if(validPhaseTruncated&&!totalPhaseRan)truncated=true;
+  const connOrder=new Map(connections.map((c,i)=>[String(c.id),i]));
+  all.sort((a,b)=>{const n=Math.min(a.steps.length,b.steps.length);for(let i=0;i<n;i++){const d=(connOrder.get(String(a.steps[i].connId))??0)-(connOrder.get(String(b.steps[i].connId))??0);if(d)return d;}return a.steps.length-b.steps.length;});
   for (let i = 0; i < all.length; i++) {
     const p = all[i];
     let fv = p.valid;

@@ -78,7 +78,7 @@ export function applyVariableRenames(oldCats,newCats){
       r.category=renames[r.varId].category;
       r.stat=renames[r.varId].stat;
       touched++;}});};
-  S.nodes.forEach(n=>fix(n.requirements));
+  S.nodes.forEach(n=>{fix(n.requirements);(n.achievements||[]).forEach(a=>fix(a.requirements));});
   S.connections.forEach(c=>{fix(c.requirements);fix(c.consequences);});
   // Производные статы (Проблемы9 задача 1): операнды формул всех глав тоже
   // ссылаются на переменные по varId — денормализованные category/stat чиним
@@ -87,6 +87,30 @@ export function applyVariableRenames(oldCats,newCats){
       (cat.stats||[]).forEach(st=>{
         if(st&&typeof st==='object'&&/** @type {any} */(st).derived)fix(/** @type {any} */(st).derived.operands);});});});
   return touched;}
+
+/**
+ * Переименовать главу как одну сущность, сохранив схему и денормализованные ссылки.
+ * @param {string} oldName
+ * @param {string} newName
+ * @param {{moveNodes?:boolean}} [opts]
+ */
+export function renameChapter(oldName,newName,opts={}){
+  const oldKey=String(oldName||'').trim(),newKey=String(newName||'').trim();
+  if(!oldKey||!newKey||oldKey===newKey)return false;
+  const source=S.chapterSettings?.[oldKey];
+  if(source&&S.chapterSettings?.[newKey]&&S.chapterSettings[newKey]!==source)return false;
+  const movedIds=new Set();
+  (source?.categories||[]).forEach(cat=>(cat.stats||[]).forEach(st=>{const o=normalizeStatItem(st);if(o.id)movedIds.add(o.id);}));
+  if(source){S.chapterSettings[newKey]=source;delete S.chapterSettings[oldKey];}
+  if(opts.moveNodes!==false)S.nodes.forEach(n=>{if(n.chapter===oldKey)n.chapter=newKey;});
+  Object.values(S.chapterSettings||{}).forEach(cs=>(cs.categories||[]).forEach(cat=>(cat.stats||[]).forEach(st=>{
+    const operands=st&&typeof st==='object'&&/** @type {any} */(st).derived?.operands;
+    (operands||[]).forEach(op=>{if(op.chapter===oldKey||movedIds.has(op.varId))op.chapter=newKey;});})));
+  if(S.collapsedChapters.has(oldKey)){S.collapsedChapters.delete(oldKey);S.collapsedChapters.add(newKey);}
+  const moveThemeKey=maps=>Object.values(maps||{}).forEach(map=>{if(map&&Object.prototype.hasOwnProperty.call(map,oldKey)){map[newKey]=map[oldKey];delete map[oldKey];}});
+  moveThemeKey(S.chapterHueOverrides);moveThemeKey(S.chapterNodePalettes);
+  for(const key of ['paletteChapterSel','paletteNodeChapterSel','paletteNodeInheritSel'])if(S[key]===oldKey)S[key]=newKey;
+  return true;}
 
 export function rebuildInitialStats(){
   const next={};
@@ -97,17 +121,16 @@ export function rebuildInitialStats(){
       (cat.stats||[]).map(normalizeStatItem).forEach(st=>{
         const name=(st.name||'').trim();
         if(!name)return;
-        const key=`${catName}/${name}`;
-        // Производный стат (Проблемы9 задача 1): ручное initial игнорируется,
-        // значение посчитает applyDerivedStats ниже
-        if(st.derived){next[key]=0;return;}
+        const legacyKey=`${catName}/${name}`,key=st.id?'@'+st.id:legacyKey;
+        // Производный стат: ручное initial игнорируется, значение посчитает applyDerivedStats.
+        if(st.derived){next[key]=0;if(next[legacyKey]===undefined)next[legacyKey]=0;return;}
         const iv=(st.initial&&typeof st.initial==='object')?st.initial:{value:0,text:''};
         let num=0;
         if(iv.value!==undefined&&iv.value!==null&&iv.value!==''){
-          const n=Number(iv.value);
-          if(!isNaN(n))num=n;}
-        next[key]=num;
-        if(iv.text&&String(iv.text).trim())next[key+'_txt']=String(iv.text).trim();});});});
+          const n=Number(iv.value);if(!isNaN(n))num=n;}
+        next[key]=num;next[legacyKey]=num;
+        if(iv.text&&String(iv.text).trim()){
+          const txt=String(iv.text).trim();next[key+'_txt']=txt;next[legacyKey+'_txt']=txt;}});});});
   // Производные — итеративно до стабилизации (цепочки «производный из производного»);
   // лимит 10 проходов — защита от циклических формул (не устоялось — остаётся как есть)
   const derived=compileDerived(S.chapterSettings||{});

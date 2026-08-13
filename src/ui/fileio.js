@@ -6,15 +6,20 @@ import {computeContentBounds,exportSvgRegion,exportSvgVector} from '../core/canv
 import {createFileIO,createAutosave} from '../core/fileio.js';
 import {showConfirm,showDialog} from '../core/ui.js';
 import {t,applyStaticTexts} from '../i18n/ru.js';
+import {createIcon,setControlIcon,setIconText,setIconTooltip} from './icons.js';
 import {Node,Connection} from '../model/entities.js';
 import {wrapProject,unwrapProject} from '../model/envelope.js';
-import {migrateData} from '../model/migrations.js';
+import {migrateData,repairVariableRefs} from '../model/migrations.js';
 import {rebuildInitialStats} from '../model/schema.js';
 import {emitModelChange,onModelChange} from '../model/events.js';
 import {$,svg,canvas,updateTransform} from './dom.js';
 import {applyPalette} from './palette.js';
-import {resetHistory} from './history.js';
+import {resetHistory,flushPendingSaves} from './history.js';
 import {getWalkthroughState,setWalkthroughState} from './walkthrough.js';
+import {normalizeZoomControlSettings} from './zoomcontrols.js';
+import {normalizeFavoritePaths} from '../model/favoritepaths.js';
+import {normalizeAchievements} from '../model/achievements.js';
+import {normalizePanelLayoutSettings,requestPanelLayout,setInspectorIntent} from './panellayout.js';
 
 // Лимит стороны canvas в браузерах ~16384px (Chrome); берём с запасом.
 // Больше — canvas молча пустой, экспорт «не работает» (Проблемы9 з.6.2).
@@ -25,8 +30,8 @@ async function doExport(format){
   const w=b.maxX-b.minX,h=b.maxY-b.minY;
   const baseOpts={
     format,
-    background:format==='jpeg'?(S.isDarkMode?'#151a31':'#f4f2ea'):undefined,
-    extraCss:'.node-icon-btn,.node-id-label{display:none!important}\ntext{font-family:Arial,sans-serif}',
+    background:format==='jpeg'?(S.isDarkMode?'#0B1024':'#F3F0E9'):undefined,
+    extraCss:'.node-icon-btn,.node-id-label{display:none!important}\ntext{font-family:Onest,"Segoe UI Variable","Segoe UI",system-ui,sans-serif}',
     resetTransformId:'viewport'};
   let pixelRatio=3;
   if(w*pixelRatio>CANVAS_SIDE_LIMIT||h*pixelRatio>CANVAS_SIDE_LIMIT){
@@ -83,8 +88,8 @@ async function doExportSvg(){
     width:IW,height:IH};
   try{
     await exportSvgVector(svg,{x:b.minX,y:b.minY,width:b.maxX-b.minX,height:b.maxY-b.minY},{
-      background:S.isDarkMode?'#151a31':'#f4f2ea',
-      extraCss:'.node-icon-btn,.node-id-label{display:none!important}\ntext{font-family:Arial,sans-serif}',
+      background:S.isDarkMode?'#0B1024':'#F3F0E9',
+      extraCss:'.node-icon-btn,.node-id-label{display:none!important}\ntext{font-family:Onest,"Segoe UI Variable","Segoe UI",system-ui,sans-serif}',
       resetTransformId:'viewport',
       initialView,
       download:'decision-tree-map.svg'});}
@@ -98,28 +103,41 @@ $('export-svg').onclick=()=>doExportSvg();
 
 export function serializeProject(){
   return{
-    nodes:S.nodes.map(n=>({id:n.id,t:n.title,d:n.description,c:n.chapter,i:n.isImportant,acs:n.achievements||[],sp:n.sp||false,rq:n.requirements||[]})),
-    connections:S.connections.map(c=>({id:c.id,f:c.from,t:c.to,l1:c.label1,l2:c.label2,cl:c.isCustomLink,cs:(c.consequences||[]).map(e=>({category:e.category,stat:e.stat,value:e.value,text:e.text})),rq:c.requirements||[],ss:c.showStats,o:c.order})),
+    nodes:S.nodes.map(n=>({id:n.id,t:n.title,d:n.description,c:n.chapter,i:n.isImportant,acs:normalizeAchievements(n.achievements),sp:n.sp||false,spoiler:n.isSpoiler||false,rq:n.requirements||[]})),
+    connections:S.connections.map(c=>({id:c.id,f:c.from,t:c.to,l1:c.label1,l2:c.label2,d:c.description||'',cl:c.isCustomLink,cs:(c.consequences||[]).map(e=>({category:e.category,stat:e.stat,varId:e.varId,value:e.value,text:e.text})),rq:c.requirements||[],ss:c.showStats,o:c.order})),
     settings:S.chapterSettings,
     terms:S.projectTerms,
     paletteData:S.paletteData,
     chapterHueOverrides:S.chapterHueOverrides,
     chapterNodePalettes:S.chapterNodePalettes,
     walkthrough:getWalkthroughState()||undefined,
-    uiState:{isDarkMode:S.isDarkMode,allDescExpanded:S.allDescExpanded,allSpoilersVisible:S.allSpoilersVisible,uiHideId:S.uiHideId,uiHideBtns:S.uiHideBtns,uiHideTop:S.uiHideTop,paletteEditTheme:S.paletteEditTheme}};}
+    favoritePaths:normalizeFavoritePaths(S.favoritePaths),
+    uiState:{isDarkMode:S.isDarkMode,allDescExpanded:S.allDescExpanded,allSpoilersVisible:S.allSpoilersVisible,uiHideId:S.uiHideId,uiHideBtns:S.uiHideBtns,uiHideTop:S.uiHideTop,centerNodeOnDescriptionExpand:S.centerNodeOnDescriptionExpand!==false,uiEditorPanelsModal:!!S.uiEditorPanelsModal,paletteEditTheme:S.paletteEditTheme,walkthroughStatsVisible:S.walkthroughStatsVisible!==false,toolbarToolNameVisible:S.toolbarToolNameVisible!==false,toolbarLabelsVisible:!!S.toolbarLabelsVisible,toolbarGroupCaptionsVisible:S.toolbarGroupCaptionsVisible!==false,minimap:structuredClone(S.minimapSettings),zoomControl:structuredClone(normalizeZoomControlSettings(S.zoomControlSettings)),panelLayout:structuredClone(normalizePanelLayoutSettings(S.panelLayoutSettings))}};}
 
 export function applyProjectData(d,historyLabel){
+  if(S.fx.cancelZoomAnimation)S.fx.cancelZoomAnimation();
+  // Phase 6: editor selection is transient UI state, not part of a project roundtrip.
+  // A restored/imported model contains new Node/Connection instances, so references
+  // from the previous model must never keep an Inspector Pair logically open.
+  S.currentEditingNode=null;S.currentEditingConn=null;S.selectedNodeId=null;
+  setInspectorIntent('node-editor',false,{request:false});setInspectorIntent('conn-editor',false,{request:false});
+  const restoredNodeEditor=$('node-editor'),restoredConnEditor=$('conn-editor');
+  if(restoredNodeEditor)restoredNodeEditor.style.display='none';if(restoredConnEditor)restoredConnEditor.style.display='none';
+  d=repairVariableRefs(d);
+  S.favoritePaths=normalizeFavoritePaths(d.favoritePaths);
   S.nodes=(d.nodes||[]).map(n=>{
     const nd=new Node(n.id,n.x||0,n.y||0,n.t||n.title,n.c||n.ch,n.d||n.desc,n.i||n.imp);
-    nd.achievements=n.acs||(n.a?[{text:n.a||'',imgUrl:n.ai||'',steamDesc:'',howToGet:'',pathType:null,pathId:null}]:[]);
-    nd.sp=n.sp||false;nd.isSpoiler=false;nd.requirements=n.rq||[];
+    nd.achievements=normalizeAchievements(n.acs||(n.a?[{text:n.a||'',imgUrl:n.ai||'',steamDesc:'',howToGet:'',pathType:null,pathId:null}]:[]));
+    nd.sp=n.sp||false;nd.isSpoiler=!!(n.spoiler??n.isSpoiler);nd.requirements=n.rq||[];
     return nd;});
+  S.allConnDescExpanded=false;
   S.connections=(d.connections||[]).map(c=>{
     const cn=new Connection(c.f||c.from,c.t||c.to,c.l1,c.l2);
     // id связи сохраняется в файле (Проблемы4 п.2): на него ссылаются достижения
     // с «Выбрать определённый путь» (pathType='conn', pathId=conn.id) — без
     // восстановления id эти ссылки рвались при каждом открытии файла
     if(c.id!==undefined&&c.id!==null)cn.id=c.id;
+    cn.description=String(c.d??c.description??'');cn.showDescription=false;
     cn.isCustomLink=c.cl||false;cn.consequences=c.cs||[];cn.requirements=c.rq||[];cn.showStats=c.ss||false;
     // Порядок входящих связей (Проблемы9 задача 3). В старых файлах поля нет →
     // undefined, и getInConnsOrdered откатывается на порядок добавления.
@@ -138,13 +156,23 @@ export function applyProjectData(d,historyLabel){
     const c=d.chapterNodePalettes;
     if(c.dark||c.light){S.chapterNodePalettes=c;}
     else{S.chapterNodePalettes={dark:{...c},light:{...c}};}}
-  setWalkthroughState(d.walkthrough||null); // прохождение из файла (Проблемы2 п.5.1)
+  const restoredWalkthrough=d.walkthrough||null; // применяем ПОСЛЕ model change: тот сбрасывает старую сессию
+  setWalkthroughState(null); // старый проект и незавершённый preview больше не видны во время импорта
+  // Старые файлы без настройки мини-карты безопасно открываются как docked,
+  // незакреплённые и скрытые. Сохраняется разрешение открытия по наведению;
+  // кратковременная фактическая открытость панели в JSON не записывается.
+  S.minimapSettings=d.uiState&&d.uiState.minimap?structuredClone(d.uiState.minimap):{
+    mode:'docked',pinned:false,hoverEnabled:true,floating:{x:760,y:100,width:280,height:190}};
+  S._minimapRestorePending=true;
+  S.zoomControlSettings=normalizeZoomControlSettings(d.uiState&&d.uiState.zoomControl);
+  S.panelLayoutSettings=normalizePanelLayoutSettings(d.uiState&&d.uiState.panelLayout);
   if(d.uiState){
     const u=d.uiState;
     if(u.isDarkMode!==undefined){
       S.isDarkMode=u.isDarkMode;
       document.body.classList.toggle('dark-theme',S.isDarkMode);
-      const tBtn=$('theme-toggle');if(tBtn)tBtn.textContent=S.isDarkMode?'☀️':'🌙';}
+      document.documentElement.dataset.theme=S.isDarkMode?'dark':'light';
+      const tBtn=$('theme-toggle');if(tBtn){setControlIcon(tBtn,'theme');setIconTooltip(tBtn,t(S.isDarkMode?'themeToLight':'themeToDark'));}}
     if(u.allDescExpanded!==undefined){
       S.allDescExpanded=u.allDescExpanded;
       S.nodes.forEach(n=>n.showDescription=S.allDescExpanded);}
@@ -152,8 +180,25 @@ export function applyProjectData(d,historyLabel){
     if(u.uiHideId!==undefined)S.uiHideId=u.uiHideId;
     if(u.uiHideBtns!==undefined)S.uiHideBtns=u.uiHideBtns;
     if(u.uiHideTop!==undefined)S.uiHideTop=u.uiHideTop;
+    S.centerNodeOnDescriptionExpand=u.centerNodeOnDescriptionExpand!==false;
+    S.uiEditorPanelsModal=u.uiEditorPanelsModal===true;
+    S.walkthroughStatsVisible=u.walkthroughStatsVisible!==false;
+    S.toolbarToolNameVisible=u.toolbarToolNameVisible!==false;
+    S.toolbarLabelsVisible=u.toolbarLabelsVisible===true;
+    S.toolbarGroupCaptionsVisible=u.toolbarGroupCaptionsVisible!==false;
     if(u.paletteEditTheme)S.paletteEditTheme=u.paletteEditTheme;}
-  S.collapsedChapters.clear();applyPalette();emitModelChange();
+  else {S.walkthroughStatsVisible=true;S.uiEditorPanelsModal=false;S.toolbarToolNameVisible=true;S.toolbarLabelsVisible=false;S.toolbarGroupCaptionsVisible=true;S.centerNodeOnDescriptionExpand=true;}
+  S.collapsedChapters.clear();
+  // JSON-восстановление настроек синхронизирует не только S, но и весь UI:
+  // тему, css-переменные, подписи, чекбоксы и открытые панели.
+  if(S.fx.syncSettingsUI)S.fx.syncSettingsUI();else applyPalette();
+  requestPanelLayout('project-restore');
+  emitModelChange();
+  // Задача 9.3: модельное обновление при импорте сбрасывает прежнее прохождение;
+  // затем безопасно восстанавливаем сериализованную сессию. Pending preview не
+  // сериализуется и setWalkthroughState() всегда его очищает.
+  setWalkthroughState(restoredWalkthrough);
+  if(S.fx.syncWalkthroughUI)S.fx.syncWalkthroughUI();
   // Камера на корневой блок (П9.3 п.1): после импорта смотрим на начало дерева,
   // а не на прежнюю позицию канваса (на больших проектах это «пустота»).
   // После emitModelChange раскладка уже пересчитана — координаты корня финальные.
@@ -189,6 +234,9 @@ const projectFile=createFileIO({
   description:'Decision tree project',
   extensions:['.json'],
   mimeType:'application/json',
+  onError:(err)=>showDialog({title:t('saveFailedTitle'),
+    message:'Файловое сохранение не завершилось: '+String(err&&err.message?err.message:err)+'\nПроект будет скачан через резервный механизм.',
+    buttons:[{text:t('close'),value:false,cancel:true}]}),
   promptName:async suggested=>{
     const n=await promptText(t('saveAsPrompt'),suggested);
     if(n===null)return null;
@@ -196,7 +244,9 @@ const projectFile=createFileIO({
     // Расширение пользователя уважается (Проблемы2 п.3): file.txt останется file.txt;
     // .json добавляется только если расширения нет вовсе
     return /\.[A-Za-z0-9]+$/.test(n)?n:n+'.json';}});
-const projectJson=()=>JSON.stringify(wrapProject(serializeProject()),null,2); // конверт (этап 3.1)
+export function serializeProjectEnvelope(){
+  return wrapProject(serializeProject());}
+const projectJson=()=>JSON.stringify(serializeProjectEnvelope(),null,2); // конверт (этап 3.1)
 // Сериализация большого проекта может бросить (Проблемы9 з.6.1) — не молчим:
 // показываем диалог с причиной, сохранение отменяется явно.
 function projectJsonSafe(){
@@ -215,12 +265,15 @@ let _dirty=false;
 onModelChange(()=>{_dirty=true;});
 const _markSaved=()=>{_dirty=false;};
 window.addEventListener('beforeunload',e=>{
+  // Отложенная правка палитры/настроек должна успеть попасть в историю и dirty.
+  flushPendingSaves();
   if(!_dirty)return;
   e.preventDefault();
   e.returnValue='';});
-$('export-json').onclick=async()=>{const j=projectJsonSafe();if(j!==null&&await projectFile.save(j))_markSaved();};
-$('export-json-as').onclick=async()=>{const j=projectJsonSafe();if(j!==null&&await projectFile.saveAs(j))_markSaved();};
+$('export-json').onclick=async()=>{flushPendingSaves();const j=projectJsonSafe();if(j!==null&&await projectFile.save(j))_markSaved();};
+$('export-json-as').onclick=async()=>{flushPendingSaves();const j=projectJsonSafe();if(j!==null&&await projectFile.saveAs(j))_markSaved();};
 $('import-json').onclick=async()=>{
+  flushPendingSaves();
   const res=await projectFile.open();
   if(!res)return;
   try{
@@ -236,6 +289,7 @@ $('import-json').onclick=async()=>{
 import{exportToMermaid}from'../export/mermaid.js';
 import{exportToGraphML}from'../export/graphml.js';
 import{exportToTwine}from'../export/twine.js';
+import{exportToXlsxBlob}from'../export/xlsx.js';
 import{downloadBlob}from'../core/fileio.js';
 
 $('export-mermaid').onclick=()=>{
@@ -255,6 +309,16 @@ $('export-twine').onclick=()=>{
   const title=S.projectTerms.projectName||'Дерево решений';
   const content=exportToTwine(S.nodes,S.connections,title);
   downloadBlob(new Blob([content],{type:'text/plain'}), 'decision-tree.twee');
+};
+
+$('export-xlsx').onclick=async()=>{
+  if(!S.nodes.length)return;
+  const ok=await showConfirm(t('xlsxGoogleSheetsWarning'),{okText:t('xlsxExportOk')});
+  if(!ok)return;
+  try{downloadBlob(exportToXlsxBlob(serializeProject()),'decision-tree.xlsx');}
+  catch(err){
+    console.warn('xlsx export failed:',err);
+    showDialog({title:t('xlsxGoogleSheetsTitle'),message:t('xlsxExportFailed',{err:String(err&&err.message?err.message:err)}),buttons:[{text:t('close'),value:false,cancel:true}]});}
 };
 
 /* ===== Пресеты (этап 5.3): новое дерево из шаблона или свой пресет файлом.
@@ -296,10 +360,10 @@ function renderUserPresets(){
   loadUserPresets().forEach((p,idx)=>{
     const row=document.createElement('div');row.className='user-preset-row';
     const btn=document.createElement('button');
-    btn.textContent='📌 '+p.name;
+    setIconText(btn,'pin',p.name);
     btn.onclick=()=>loadPreset(p.data,p.name);
     const del=document.createElement('button');
-    del.className='user-preset-del';del.textContent='✕';del.title=t('presetDelete');
+    del.className='user-preset-del icon-only';del.appendChild(createIcon('delete'));setIconTooltip(del,t('presetDelete'));
     del.onclick=async e=>{
       e.stopPropagation();
       if(!await showConfirm(t('presetDeleteConfirm',{name:p.name}),{okText:t('deleteWord'),danger:true}))return;
@@ -329,15 +393,18 @@ function mkDialogBtn(label,onClick){
   b.className='dialog-list-btn';
   b.onclick=onClick;
   return b;}
-// Закрытие модалки showDialog: content вложен в box, box — в overlay.
-const closeDialogOf=content=>{const ov=content.parentElement&&content.parentElement.parentElement;if(ov&&ov.remove)ov.remove();};
+// Закрываем через cancel-кнопку showDialog, чтобы снять обработчик Escape и завершить Promise.
+const closeDialogOf=content=>{
+  const ov=content.closest('.modal-overlay');
+  const cancel=ov&&ov.querySelector('[data-dialog-cancel]');
+  if(cancel)cancel.click();};
 $('export-as-btn').onclick=()=>{
   if(!S.nodes.length)return;
   const content=document.createElement('div');
   content.className='action-dialog-list';
   // Порядок из ТЗ: PNG, JPEG, SVG (П9.2 п.5), Mermaid, GraphML, Twine (CSV удалён — Проблемы7 п.4).
   // Подписи — textContent скрытых кнопок: applyPalette держит там переопределения из «Другое».
-  ['export-png','export-jpeg','export-svg','export-mermaid','export-graphml','export-twine'].forEach(id=>{
+  ['export-png','export-jpeg','export-svg','export-mermaid','export-graphml','export-twine','export-xlsx'].forEach(id=>{
     content.appendChild(mkDialogBtn($(id).textContent,()=>{$(id).click();closeDialogOf(content);}));});
   showDialog({title:t('exportAsTitle'),content,buttons:[{text:t('close'),value:false,cancel:true}]});};
 $('templates-btn').onclick=()=>{
@@ -362,8 +429,8 @@ $('templates-btn').onclick=()=>{
     if(!list.length){const p=document.createElement('div');p.className='tpl-empty';p.textContent=t('templatesNoCustom');body.appendChild(p);return;}
     list.forEach((preset,idx)=>{
       const row=document.createElement('div');row.className='tpl-custom-row';
-      const btn=mkDialogBtn('📌 '+preset.name,()=>{loadPreset(preset.data,preset.name);closeDlg();});
-      const del=document.createElement('button');del.className='user-preset-del';del.textContent='✕';del.title=t('presetDelete');
+      const btn=mkDialogBtn(preset.name,()=>{loadPreset(preset.data,preset.name);closeDlg();});setIconText(btn,'pin',preset.name);
+      const del=document.createElement('button');del.className='user-preset-del icon-only';del.appendChild(createIcon('delete'));setIconTooltip(del,t('presetDelete'));
       del.onclick=async e=>{
         e.stopPropagation();
         if(!await showConfirm(t('presetDeleteConfirm',{name:preset.name}),{okText:t('deleteWord'),danger:true}))return;

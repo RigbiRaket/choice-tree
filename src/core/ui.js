@@ -1,3 +1,4 @@
+import {createIcon,setIconTooltip} from '../ui/icons.js';
 // src/core/ui.js — переиспользуемые UI-примитивы (этап 2.4):
 // debounce/RAF-планировщик, всплывающие панели с закрытием по клику мимо,
 // модальные диалоги (замена confirm()). О предметной области не знает.
@@ -64,43 +65,81 @@ export function showDialog(opts = {}) {
     const buttons = opts.buttons || [{ text: 'OK', value: true, kind: 'primary' }];
     const cancelBtn = buttons.find(b => b.cancel);
     const cancelValue = cancelBtn ? cancelBtn.value : null;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:5000;display:flex;align-items:center;justify-content:center';
+    overlay.className = 'modal-overlay';
     const box = document.createElement('div');
-    box.style.cssText = 'background:#fff;color:#222;width:380px;max-width:90vw;border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4);font-family:Segoe UI,Arial,sans-serif';
-    if (opts.title) {
-      const t = document.createElement('div');
-      t.style.cssText = 'font-size:15px;font-weight:700;margin-bottom:10px';
-      t.textContent = opts.title;
-      box.appendChild(t);
-    }
+    box.className = 'modal-dialog';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.tabIndex = -1;
+    const titleId = `dialog-title-${Math.random().toString(36).slice(2,9)}`;
+    const header = document.createElement('div');
+    header.className = 'modal-dialog-header';
+    const title = document.createElement('div');
+    title.id = titleId;
+    title.className = 'modal-dialog-title';
+    title.textContent = opts.title || 'Диалог';
+    header.appendChild(title);
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'ui-icon-button ui-button--ghost icon-only modal-dialog-close';
+    closeBtn.appendChild(createIcon('close'));
+    setIconTooltip(closeBtn, 'Закрыть');
+    header.appendChild(closeBtn);
+    box.appendChild(header);
+    box.setAttribute('aria-labelledby', titleId);
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'modal-dialog-body panel-scroll-body';
     if (opts.message) {
       const m = document.createElement('div');
-      m.style.cssText = 'font-size:13px;margin-bottom:14px;color:#444;white-space:pre-line';
+      m.id = `${titleId}-description`;
+      m.className = 'modal-dialog-message';
       m.textContent = opts.message;
-      box.appendChild(m);
+      bodyEl.appendChild(m);
+      box.setAttribute('aria-describedby', m.id);
     }
-    if (opts.content) box.appendChild(opts.content);
+    if (opts.content) bodyEl.appendChild(opts.content);
+    box.appendChild(bodyEl);
     const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
-    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(cancelValue); } };
+    row.className = 'modal-dialog-actions panel-fixed-actions';
+    const siblings=[...document.body.children];
+    const inertState=siblings.map(el=>({el,had:el.hasAttribute('inert')}));
+    const focusables=()=>[...box.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex]:not([tabindex="-1"])')].filter(el=>!el.hidden&&el.getClientRects().length>0);
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault();e.stopPropagation(); close(cancelValue);return; }
+      if(e.key==='Tab'){
+        const items=focusables();if(!items.length){e.preventDefault();box.focus();return;}
+        const first=items[0],last=items[items.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      }
+    };
+    const onFocusIn = e => {
+      if(!overlay.isConnected||box.contains(e.target))return;
+      const items=focusables();(items[0]||box).focus();
+    };
     const close = v => {
       overlay.remove();
       document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+      for(const {el,had} of inertState)if(!had)el.removeAttribute('inert');
+      if(previousFocus?.isConnected)previousFocus.focus();
       resolve(v);
     };
+    closeBtn.onclick=()=>close(cancelValue);
     buttons.forEach(b => {
       const el = document.createElement('button');
+      el.type = 'button';
       el.textContent = b.text;
+      if (b.cancel) el.dataset.dialogCancel = 'true';
       const kind = b.kind || 'secondary';
-      el.style.cssText = 'padding:9px 16px;border:none;border-radius:6px;cursor:pointer;font-weight:600;' +
-        (kind === 'danger' ? 'background:#d92b3a;color:#fff'
-          : kind === 'primary' ? 'background:#2f66d8;color:#fff'
-          : 'background:#e0e0e0;color:#333');
+      el.dataset.dialogKind=kind;
+      el.className='ui-button '+(kind==='danger'?'ui-button--danger-solid':kind==='primary'?'ui-button--primary':'ui-button--secondary');
       el.onclick = () => {
         if (b.onClick) {
           const r = b.onClick();
-          if (r === false) return; // валидация не прошла — не закрываем
+          if (r === false) return;
           close(r !== undefined ? r : b.value);
           return;
         }
@@ -111,8 +150,14 @@ export function showDialog(opts = {}) {
     box.appendChild(row);
     overlay.appendChild(box);
     overlay.addEventListener('mousedown', e => { if (e.target === overlay) close(cancelValue); });
+    siblings.forEach(el=>el.setAttribute('inert',''));
     document.addEventListener('keydown', onKey, true);
+    document.addEventListener('focusin', onFocusIn, true);
     document.body.appendChild(overlay);
+    requestAnimationFrame(() => {
+      const preferred = row.querySelector('[data-dialog-cancel]') || row.querySelector('button') || closeBtn;
+      preferred?.focus();
+    });
   });
 }
 
